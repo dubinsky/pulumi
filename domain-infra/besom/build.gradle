@@ -28,7 +28,6 @@ idea {
 }
 
 // There is no Java in the project :)
-podval.compileJavaEnabled = false
 
 // One zone, so this build does not set -Xss8m. CognoMath sets
 // applicationDefaultJvmArgs = ['-Xss8m'] because eight DnsZones already
