@@ -10,7 +10,6 @@ description = 'Pulumi tooling'
 group = 'org.podval.tools'
 
 podvalPublish {
-  gitHubRepository = 'dubinsky/pulumi'
   name = 'Podval Pulumi'
   inceptionYear = '2023'
 }
