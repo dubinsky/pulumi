@@ -4,46 +4,44 @@
 :showtitle:
 
 // Need some preamble to get TOC:
-We describe the shortest sequence of steps required to bootstrap into an infrastructure-as-code tool so that further configuration of the Google Cloud Platform organization is managed through the tool.
+We describe the shortest sequence of steps required to bootstrap into an infrastructure-as-code tool so that further
+configuration of the Google Cloud Platform organization is managed through the tool.
 
 == Which Tool - Terraform or Pulumi? Besom!
 
-During my research into all this, I used Terraform;
-although I did stumble onto some mentions of Pulumi,
-it was only after I completed the Terraform setup three times and wrote it up
-that I realize that Pulumi is actually an _alternative_ to Terraform - and I like it better ;)
+During my research into all this, I used Terraform; although I did stumble onto some mentions of Pulumi, it was only
+after I completed the Terraform setup three times and wrote it up that I realize that Pulumi is actually an
+_alternative_ to Terraform - and I like it better ;)
 
-With Pulumi, instead of a Terraform-specific language (HCL),
-I can use my preferred language (Scala)
-and my preferred build tool (Gradle)
-to build the description of the state I want
-and update the state to the desired state.
+With Pulumi, instead of a Terraform-specific language (HCL), I can use my preferred language (Scala) and my preferred
+build tool (Gradle) to build the description of the state I want and update the state to the desired state.
 
 To some extent, I agree that configuration languages
-https://www.haskellforall.com/2020/01/why-dhall-advertises-absence-of-turing.html[should not be Turing complete] -
-e.g., https://dhall-lang.org[Dhall];
-and that build file should be https://degoes.net/articles/new-scala-build-tool[data, not program];
-but having the full power of my programming language at my disposal when describing
-the desired state of my cloud infrastructure feels great ;)
+https://www.haskellforall.com/2020/01/why-dhall-advertises-absence-of-turing.html[should not be Turing complete] - e.g.,
+https://dhall-lang.org[Dhall]; and that build file should be
+https://degoes.net/articles/new-scala-build-tool[data, not program]; but having the full power of my programming
+language at my disposal when describing the desired state of my cloud infrastructure feels great ;)
 
-Later still, I found out that there exists a Scala Pulumi SDK: https://github.com/VirtusLab/besom[Besom]; although young, the project is already quite capable,
-and is being actively developed by a team of very smart and friendly people.
-Besom facilitates writing Pulumi code in a native Scala style and integrates with the effects systems! Using Besom SDK with Pulumi is my current choice.
+Later still, I found out that there exists a Scala Pulumi SDK: https://github.com/VirtusLab/besom[Besom]; although
+young, the project is already quite capable, and is being actively developed by a team of very smart and friendly
+people.
+Besom facilitates writing Pulumi code in a native Scala style and integrates with the effects systems!
+Using Besom SDK with Pulumi is my current choice.
 
 (Notes on Terraform are in link:README-terraform.adoc[README-terraform])
 
 == Google Workspace - Terraform Only
 
-Unlike https://registry.terraform.io/providers/hashicorp/googleworkspace/latest/docs[Terraform],
-Pulumi does not have a Google Workspace provider, so some things can not be managed using Pulumi.
+Unlike https://registry.terraform.io/providers/hashicorp/googleworkspace/latest/docs[Terraform], Pulumi does not have a
+Google Workspace provider, so some things can not be managed using Pulumi.
 
-Creation and deletion of workspace users and changing their settings can not be done with Pulumi, but I do not miss this functionality.
+Creation and deletion of workspace users and changing their settings can not be done with Pulumi, but I do not miss this
+functionality.
 
-Creation and deletion of groups and management of group membership can be done
-using the GCP provider (which Pulumi, of course, does have).
+Creation and deletion of groups and management of group membership can be done using the GCP provider (which Pulumi, of
+course, does have).
 
-Changing group settings and _aliases_ can not be done with Pulumi at this point,
-and I _do_ miss this functionality.
+Changing group settings and _aliases_ can not be done with Pulumi at this point, and I _do_ miss this functionality.
 
 == Consoles
 
@@ -57,14 +55,14 @@ There is a number of UI 'consoles' that are used to manage the configuration:
 - https://analytics.google.com[Google Analytics]
 - https://marketingplatform.google.com[Google Marketing Platform]
 
-Manual steps that can be done either in various UI consoles _or_ using command line
-are given in the command line form.
+Manual steps that can be done either in various UI consoles _or_ using command line are given in the command line form.
 
 == Command Line Tools
 
 The tools that need to be installed:
 
-For interacting with Google Cloud: `gcloud` (`google-cloud-cli`) from https://cloud.google.com/sdk/docs/install[cloud.google.com/sdk].
+For interacting with Google Cloud: `gcloud` (`google-cloud-cli`) from
+https://cloud.google.com/sdk/docs/install[cloud.google.com/sdk].
 
 For key management etc.: `direnv` from https://direnv.net[direnv.net].
 
@@ -181,26 +179,24 @@ $ gcloud iam service-accounts keys create \
   --iam-account=terraform@domain-infra.iam.gserviceaccount.com
 ----
 
-In addition to running `pulumi` from the command line locally,
-it should be possible to run it from `gradle` and from GitHub Actions.
-Giving the service account key to the tool in an environment variable should enable
-all the scenarios of running it.
+In addition to running `pulumi` from the command line locally, it should be possible to run it from `gradle` and from
+GitHub Actions.
+Giving the service account key to the tool in an environment variable should enable all the scenarios of running it.
 
-On a local machine, we use `.envrc` file in the project repository
-that `direnv` processes to set the appropriate environment variables;
-see link:domain-infra/besom/.envrc[.envrc].
+On a local machine, we use `.envrc` file in the project repository that `direnv` processes to set the appropriate
+environment variables; see link:domain-infra/besom/.envrc[.envrc].
 
 In GitHub Actions, environment variables are set from secrets.
 
 == Domain Ownership
 
-To be able to work with subdomain-like Google Storage Buckets like `state.domain.tld`,
-service account `terraform@domain-infra.iam.gserviceaccount.com` has to be added to the owners of the `domain.tld` in Google Search Central at
-https://www.google.com/webmasters/verification/details?hl=en&domain=domain.tld.
+To be able to work with subdomain-like Google Storage Buckets like `state.domain.tld`, service account
+`terraform@domain-infra.iam.gserviceaccount.com` has to be added to the owners of the `domain.tld` in Google Search
+Central at https://www.google.com/webmasters/verification/details?hl=en&domain=domain.tld.
 
 To be able to do this, one needs to first add the property in the
-https://search.google.com/search-console[Google Search Console] - which is not a bad idea regardless,
-and is also needed to later create organization, account and properties in the
+https://search.google.com/search-console[Google Search Console] - which is not a bad idea regardless, and is also needed
+to later create organization, account and properties in the
 https://marketingplatform.google.com[Google Marketing Platform].
 
 Note: see also https://xebia.com/blog/how-to-automate-google-site-verification-with-terraform
@@ -218,7 +214,8 @@ Setup also requires Gradle build files for the project:
 
 - link:domain-infra/besom/settings.gradle[settings.gradle]
 - link:domain-infra/besom/build.gradle[build.gradle]
-- link:domain-infra/besom/gradle.properties[gradle.properties] (`scalaVersion=3.10.0`, the same Scala as this repository)
+- link:domain-infra/besom/gradle.properties[gradle.properties] (`scalaVersion=3.10.1`, the same Scala as this
+  repository)
 
 In `build.gradle`, we declare dependencies:
 
@@ -227,34 +224,32 @@ In `build.gradle`, we declare dependencies:
 - `org.virtuslab:besom-cloudflare_3:6.20.0-core.0.5`
 - this library, via `includeBuild` of this repository (`../..` from `domain-infra/besom`)
 
-The sample requests `org.podval.tools:org.podval.tools.pulumi:0.6.0` and that `includeBuild` substitutes this checkout. The three stacks still write that Maven coordinate and substitute the checkout.
+The sample requests `org.podval.tools:org.podval.tools.pulumi:0.6.0` and that `includeBuild` substitutes this checkout.
+The three stacks still write that Maven coordinate and substitute the checkout.
 
-Also, we need to add Pulumi project file
-link:domain-infra/besom/Pulumi.yaml[Pulumi.yaml]
-and stack file link:domain-infra/besom/Pulumi.dev.yaml[Pulumi.dev.yaml].
+Also, we need to add Pulumi project file link:domain-infra/besom/Pulumi.yaml[Pulumi.yaml] and stack file
+link:domain-infra/besom/Pulumi.dev.yaml[Pulumi.dev.yaml].
 
-The latter specifies the Google Cloud Platform project id of the infrastructure project;
-the former specifies the Google Cloud Storage bucket to use to store Pulumi state -
-until the state migrates into the bucket, those lines need to be commented out.
+The latter specifies the Google Cloud Platform project id of the infrastructure project; the former specifies the Google
+Cloud Storage bucket to use to store Pulumi state - until the state migrates into the bucket, those lines need to be
+commented out.
 
 The code is packaged as an `application` with
-link:domain-infra/besom/src/main/scala/tld/domain/infra/Main.scala[`tld.domain.infra.Main`]
-as the main class. That object extends `org.podval.tools.besom.Main` and does not define `main`
-(`Main.main` is `Pulumi.run`).
+link:domain-infra/besom/src/main/scala/tld/domain/infra/Main.scala[`tld.domain.infra.Main`] as the main class.
+That object extends `org.podval.tools.besom.Main` and does not define `main` (`Main.main` is `Pulumi.run`).
 `pulumi` detects the Gradle build file and runs the application with `gradlew run --console=plain`.
 
 That run uses the project directory, the directory that contains `Pulumi.yaml`, as the program's working directory.
-Besom starts `gradlew run --console=plain` there, and Gradle's `run` task starts the application JVM
-with the same directory (`workingDir` defaults to the project directory, including when the Gradle
-daemon itself was started somewhere else).
-The library writes the grok-bot JSON key beside that directory: the parent of `Path.of("").toAbsolutePath`,
-then `Keys`, then `grok-bot-$infraProjectId.json`.
+Besom starts `gradlew run --console=plain` there, and Gradle's `run` task starts the application JVM with the same
+directory (`workingDir` defaults to the project directory, including when the Gradle daemon itself was started somewhere
+else).
+The library writes the grok-bot JSON key beside that directory: the parent of `Path.of("").toAbsolutePath`, then `Keys`,
+then `grok-bot-$infraProjectId.json`.
 A checkout at `~/Podval/infra` writes `~/Podval/Keys/grok-bot-podval-infra.json`.
 `~/OpenTorah/infra` and `~/CognoMath/infra` resolve the same way.
 `Keys` is not created if it is missing; the run fails and names that path.
 
-The sample is that one Scala file, in
-link:domain-infra/besom/src[domain-infra/besom/src].
+The sample is that one Scala file, in link:domain-infra/besom/src[domain-infra/besom/src].
 
 == Initialize, Import and Migrate State
 
@@ -325,11 +320,9 @@ $ pulumi stack import --file dev.stack.json
 
 == GCP Provider Upgrade - Pulumi/Besom
 
-With Pulumi GCP provider upgrade from 6.x to 7.x,
-`serviceAccount` got renamed to `serviceaccount`,
-which broke my existing stacks,
-and the only way I found to fix the breakage requires manual
-local changes to the Pulumi state of the stack:
+With Pulumi GCP provider upgrade from 6.x to 7.x, `serviceAccount` got renamed to `serviceaccount`, which broke my
+existing stacks, and the only way I found to fix the breakage requires manual local changes to the Pulumi state of the
+stack:
 
 [source,shell]
 ----
@@ -357,8 +350,7 @@ $ pulumi stack import --file dev.stack.json
 
 == GCP Groups
 
-https://console.cloud.google.com/cloud-setup[Cloud Setup Checklist]
-creates some groups that we do not need right now;
+https://console.cloud.google.com/cloud-setup[Cloud Setup Checklist] creates some groups that we do not need right now;
 here is the record of them.
 
 === gcp-billing-admins
@@ -372,7 +364,8 @@ Roles:
 - resourcemanager.organizationViewer
 
 === gcp-security-admins
-"Security administrators are responsible for establishing and managing security policies for the entire organization, including access management and organization constraint policies"
+"Security administrators are responsible for establishing and managing security policies for the entire organization,
+including access management and organization constraint policies"
 
 Roles:
 
@@ -387,7 +380,8 @@ Roles:
 - securitycenter.admin
 
 === gcp-network-admins
-"Network administrators are responsible for creating networks, subnets, firewall rules, and network devices such as cloud routers, Cloud VPN instances, and load balancers"
+"Network administrators are responsible for creating networks, subnets, firewall rules, and network devices such as
+cloud routers, Cloud VPN instances, and load balancers"
 
 Roles:
 
@@ -414,7 +408,8 @@ Roles:
 "Logging viewers have read-only access to a specific subset of logs ingested into Cloud Logging"
 
 === gcp-devops
-"DevOps practitioners create or manage end-to-end pipelines that support continuous integration and delivery, monitoring, and system provisioning"
+"DevOps practitioners create or manage end-to-end pipelines that support continuous integration and delivery,
+monitoring, and system provisioning"
 
 Roles:
 
@@ -425,28 +420,25 @@ Roles:
 
 == Cloud Identity
 
-In https://admin.google.com/ac/apps/sites/address[Admin Console]:
-- activate Cloud Identity Free (optional)
+In https://admin.google.com/ac/apps/sites/address[Admin Console]: - activate Cloud Identity Free (optional)
 
-References:
-- https://cloud.google.com/identity/docs/set-up-cloud-identity-admin[Cloud Identity]
-- https://cloud.google.com/identity/docs/how-to/setup[Identity Setup]
+References: - https://cloud.google.com/identity/docs/set-up-cloud-identity-admin[Cloud Identity] -
+https://cloud.google.com/identity/docs/how-to/setup[Identity Setup]
 
 == Catch-All email
 
-In the olden days of GSuite, it was possible to:
-- add an `*@domain.tld` email alias for the user responsible for the mis-addressed messages
-- configure `Apps | Google Workspace | Settings for Gmail | Routing | Catch-All`
+In the olden days of GSuite, it was possible to: - add an `*@domain.tld` email alias for the user responsible for the
+mis-addressed messages - configure `Apps | Google Workspace | Settings for Gmail | Routing | Catch-All`
 
 Nowadays, the procedure is as described in
 https://support.google.com/a/answer/12943537[Get misaddressed email in a catch-all mailbox].
 
 It would be nice - but not pressing - to use groups for this.
 
-Allegedly, there are pre-defined groups `postmaster` and `abuse`
-(at least when the domain is handled by Cloud Domains/DNS).
-Those groups are invisible as Workspace groups and in https://admin.google.com/ac/groups.
-They are visible to the Cloud Identity API - if the service account has Group Admin Role:
+Allegedly, there are pre-defined groups `postmaster` and `abuse` (at least when the domain is handled by Cloud
+Domains/DNS).
+Those groups are invisible as Workspace groups and in https://admin.google.com/ac/groups. They are visible to the Cloud
+Identity API - if the service account has Group Admin Role:
 [source,shell]
 $ gcloud identity groups search --customer=... \
   --labels="cloudidentity.googleapis.com/groups.discussion_forum"
@@ -458,15 +450,16 @@ Attempt to add user to such a group:
 - fails in https://console.cloud.google.com/iam-admin/groups[Google Cloud Console] with `permission denied`
 - succeeds in the https://groups.google.com[Google Groups]
 
-I can make a group for this purpose (not `postmaster` nor `abuse`; say, `catch-all`)
-and configure it as a catch-all mailbox, but I need to configure this group to accept email from outside the organization, and that requires changing a default setting for the Groups application in the Admin Console...
+I can make a group for this purpose (not `postmaster` nor `abuse`; say, `catch-all`) and configure it as a catch-all
+mailbox, but I need to configure this group to accept email from outside the organization, and that requires changing a
+default setting for the Groups application in the Admin Console...
 
 == Domains
 
 I use CloudFlare for domain registration and DNS.
 
-To automate domain configuration, a CloudFlare **account-owned** API token is needed
-(Manage Account → API Tokens, not My Profile), with `Edit` on all zones in the account:
+To automate domain configuration, a CloudFlare **account-owned** API token is needed (Manage Account → API Tokens, not
+My Profile), with `Edit` on all zones in the account:
 
 - `Zone.Zone`
 - `Zone.Zone Settings` (Always Use HTTPS, minimum TLS 1.2)
@@ -483,13 +476,10 @@ To automate domain configuration, a CloudFlare **account-owned** API token is ne
 - Workspace mail: `smtp.google.com`, SPF, DKIM, DMARC `p=none`
 - Names with no mail: SPF `-all` and DMARC `p=reject`
 
-File with the token goes into the same directory where GCP key resides;
-`.envrc` assigns its content to an environment variable
-`CLOUDFLARE_API_TOKEN`,
-from where it gets picked up by the Pulumi CloudFlare provider.
+File with the token goes into the same directory where GCP key resides; `.envrc` assigns its content to an environment
+variable `CLOUDFLARE_API_TOKEN`, from where it gets picked up by the Pulumi CloudFlare provider.
 
-To find out CloudFlare account id, copy it using the
-three dots menu in the CloudFlare account home.
+To find out CloudFlare account id, copy it using the three dots menu in the CloudFlare account home.
 
 == References
 
