@@ -305,6 +305,7 @@ final class LogicalNamesTest extends AnyFunSuite:
 
   test("registration order and the returned Seq are not the same"):
     import ZoneStep.*
+    // Verifications register inside Mail. These sequences do not grow for them.
     assert(Names.registrationOrder == Seq(
       Mail, ExtraCnames, ApexAndWww, AlwaysHttps, MinTls, Dnssec, Caa, Redirects
     ))
@@ -333,6 +334,88 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.mailRecords("mathworlds.org", None).map(_.content) == refused.map(_.content))
     assert(Names.mailRecords("alter-rebbe.org", None).map(_.content) == refused.map(_.content))
     assert(Names.mailRecords("chumashquestions.org", None).map(_.name) == Seq("chumashquestions.org", "_dmarc"))
+
+  test("no verifications leaves mail records identical"):
+    val caller = """"v=DKIM1; k=rsa; p=abc" "def""""
+    assert(Names.mailRecords("podval.org", Some(caller), Seq.empty) == Names.mailRecords("podval.org", Some(caller)))
+    assert(Names.mailRecords("opentorah.org", Some(caller), Seq.empty) == Names.mailRecords("opentorah.org", Some(caller)))
+    assert(Names.mailRecords("cognomath.org", Some(caller), Seq.empty) == Names.mailRecords("cognomath.org", Some(caller)))
+    assert(Names.mailRecords("podval.dev", None, Seq.empty) == Names.mailRecords("podval.dev", None))
+    assert(Names.mailRecords("mathworlds.org", None, Seq.empty) == Names.mailRecords("mathworlds.org", None))
+    assert(Names.mailRecords("alter-rebbe.org", None, Seq.empty) == Names.mailRecords("alter-rebbe.org", None))
+    assert(Names.mailRecords("chumashquestions.org", None, Seq.empty) == Names.mailRecords("chumashquestions.org", None))
+    assert(Names.mailRecords("podval.org", Some(caller)).forall(_.pulumiSuffix.isEmpty))
+    assert(Names.mailRecords("podval.dev", None).forall(_.pulumiSuffix.isEmpty))
+
+  test("SPF and an apex verification TXT coexist under distinct Pulumi names"):
+    val token = "google-site-verification=wi1SoHGWqw2RxdVWcBNZK0KPHMQ8ynhbhAl4DrF0Rss"
+    val id = "29f063d4"
+    assert(Names.verificationId(token) == id)
+    assert(Names.quoteTxt("v=spf1 include:_spf.google.com ~all") == """"v=spf1 include:_spf.google.com ~all"""")
+    assert(Names.quoteTxt("v=spf1 -all") == """"v=spf1 -all"""")
+    assert(Names.quoteTxt("v=DMARC1; p=none") == """"v=DMARC1; p=none"""")
+    assert(Names.quoteTxt("v=DMARC1; p=reject") == """"v=DMARC1; p=reject"""")
+    assert(Names.quoteTxt(token) == """"google-site-verification=wi1SoHGWqw2RxdVWcBNZK0KPHMQ8ynhbhAl4DrF0Rss"""")
+    val caller = """"v=DKIM1; k=rsa; p=abc" "def""""
+    val domain = "cognomath.org"
+    val mail = Names.mailRecords(domain, Some(caller))
+    val withVerification = Names.mailRecords(domain, Some(caller), Seq(token))
+    assert(withVerification.dropRight(1) == mail)
+    val spf = withVerification.head
+    assert(spf == Names.RecordSpec(
+      "TXT",
+      domain,
+      """"v=spf1 include:_spf.google.com ~all"""",
+      proxied = false,
+      replaceCname = false
+    ))
+    assert(spf.pulumiSuffix.isEmpty)
+    assert(Names.dnsRecordPulumiName(domain, spf.typ, spf.name) == "dnsRecord:cognomath.org-TXT-cognomath.org")
+    val verification = withVerification.last
+    assert(verification == Names.RecordSpec(
+      "TXT",
+      domain,
+      """"google-site-verification=wi1SoHGWqw2RxdVWcBNZK0KPHMQ8ynhbhAl4DrF0Rss"""",
+      proxied = false,
+      replaceCname = false,
+      pulumiSuffix = Some(id)
+    ))
+    // record's suffix branch calls the 4-arg dnsRecordPulumiName. The 3-arg form stays SPF.
+    assert(Names.dnsRecordPulumiName(domain, verification.typ, verification.name, id) ==
+      "dnsRecord:cognomath.org-TXT-cognomath.org-29f063d4")
+    assert(Names.dnsRecordPulumiName(domain, verification.typ, verification.name, id) !=
+      Names.dnsRecordPulumiName(domain, spf.typ, spf.name))
+    assert(Names.dnsRecordPulumiName("podval.org", "TXT", "podval.org", id) ==
+      "dnsRecord:podval.org-TXT-podval.org-29f063d4")
+    assert(Names.dnsRecordPulumiName("opentorah.org", "TXT", "opentorah.org", id) ==
+      "dnsRecord:opentorah.org-TXT-opentorah.org-29f063d4")
+    val other = "google-site-verification=other-token"
+    assert(Names.verificationId(other) != id)
+    val both = Names.mailRecords(domain, Some(caller), Seq(token, other))
+    assert(both.take(mail.length) == mail)
+    assert(both.map(_.pulumiSuffix) == Seq(
+      None, None, None, None, Some(id), Some(Names.verificationId(other))
+    ))
+
+  test("verification TXT is emitted when the zone has no Workspace mail"):
+    val token = "google-site-verification=wi1SoHGWqw2RxdVWcBNZK0KPHMQ8ynhbhAl4DrF0Rss"
+    val domain = "mathworlds.org"
+    val refused = Names.mailRecords(domain, None)
+    val withVerification = Names.mailRecords(domain, None, Seq(token))
+    assert(withVerification.dropRight(1) == refused)
+    assert(refused.map(_.name) == Seq(domain, "_dmarc"))
+    assert(refused.map(_.content) == Seq(""""v=spf1 -all"""", """"v=DMARC1; p=reject""""))
+    val verification = withVerification.last
+    assert(verification.name == domain)
+    assert(verification.typ == "TXT")
+    assert(verification.content == """"google-site-verification=wi1SoHGWqw2RxdVWcBNZK0KPHMQ8ynhbhAl4DrF0Rss"""")
+    assert(verification.proxied == false)
+    assert(verification.replaceCname == false)
+    assert(verification.pulumiSuffix == Some("29f063d4"))
+    assert(Names.dnsRecordPulumiName(domain, "TXT", domain, "29f063d4") ==
+      "dnsRecord:mathworlds.org-TXT-mathworlds.org-29f063d4")
+    assert(Names.dnsRecordPulumiName(domain, "TXT", domain, "29f063d4") !=
+      Names.dnsRecordPulumiName(domain, "TXT", domain))
 
   test("every zone: min TLS 1.2, DNSSEC active, CAA flags 0 and ttl 1"):
     assert(Names.minTlsSettingId == "min_tls_version")

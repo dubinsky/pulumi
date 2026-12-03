@@ -26,6 +26,11 @@ private[besom] object Names:
   inline def dnsRecordPulumiName(domain: String, typ: String, name: String): String =
     s"dnsRecord:$domain-$typ-$name"
 
+  // Second record that shares type and DNS name. Apex verification TXT uses this,
+  // so SPF keeps the 3-arg name dnsRecord:<zone>-TXT-<apex>.
+  inline def dnsRecordPulumiName(domain: String, typ: String, name: String, suffix: String): String =
+    s"dnsRecord:$domain-$typ-$name-$suffix"
+
   inline def replaceCnamePulumiName(domain: String, name: String): String =
     s"dnsRecord:$domain-A-$name"
 
@@ -75,7 +80,9 @@ private[besom] object Names:
     content: String,
     proxied: Boolean,
     replaceCname: Boolean,
-    priority: Option[Double] = None
+    priority: Option[Double] = None,
+    // Extra apex TXT only. None keeps dnsRecord:<zone>-<type>-<name>, which SPF already uses.
+    pulumiSuffix: Option[String] = None
   ) derives CanEqual
 
   private val orangeCloudA: String = "192.0.2.1"
@@ -121,6 +128,7 @@ private[besom] object Names:
   // When the direct Resource(...) calls inside DnsZone.resources register.
   // Zone is not here. It registered when the DnsZone was constructed, during dnsZones().
   // Redirects is the ruleset; it registers last. Not the Seq `resources` returns.
+  // Verification TXT records register inside Mail, so this sequence does not grow for them.
   val registrationOrder: Seq[ZoneStep] = Seq(
     ZoneStep.Mail,
     ZoneStep.ExtraCnames,
@@ -147,16 +155,35 @@ private[besom] object Names:
     ZoneStep.Caa
   )
 
-  private val spfRefuse: String = """"v=spf1 -all""""
-  private val spfGoogle: String = """"v=spf1 include:_spf.google.com ~all""""
-  private val dmarcReject: String = """"v=DMARC1; p=reject""""
-  private val dmarcNone: String = """"v=DMARC1; p=none""""
+  // Cloudflare stores TXT content with the surrounding quotes.
+  // SPF and DMARC use this. Verification callers pass the raw value and this wraps it.
+  // DKIM is the exception: the caller already included the quotes.
+  def quoteTxt(value: String): String = "\"" + value + "\""
+
+  // Identity of an extra apex TXT. First 8 hex chars of SHA-256 over the raw UTF-8 value,
+  // not the quoted content. The same value is the same resource; callers pass distinct values.
+  // SPF stays on dnsRecord:<zone>-TXT-<apex>. This id is the suffix that avoids that name.
+  def verificationId(value: String): String =
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    val bytes = digest.digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+    bytes.take(4).map(b => "%02x".format(b & 0xff)).mkString
+
+  private val spfRefuse: String = quoteTxt("v=spf1 -all")
+  private val spfGoogle: String = quoteTxt("v=spf1 include:_spf.google.com ~all")
+  private val dmarcReject: String = quoteTxt("v=DMARC1; p=reject")
+  private val dmarcNone: String = quoteTxt("v=DMARC1; p=none")
   private val mxTarget: String = "smtp.google.com"
 
   // No Workspace mail: refuse spoofing on unused names.
   // Some DKIM: the caller's TXT, quotes included, is not wrapped again.
-  def mailRecords(domain: String, dkim: Option[String]): Seq[RecordSpec] =
-    dkim.fold(
+  // verifications are raw apex TXT values. An empty list returns the mail records alone.
+  // They are appended on both paths. The suffix keeps each one off the SPF Pulumi name.
+  def mailRecords(
+    domain: String,
+    dkim: Option[String],
+    verifications: Seq[String] = Seq.empty
+  ): Seq[RecordSpec] =
+    val mail: Seq[RecordSpec] = dkim.fold(
       Seq(
         RecordSpec("TXT", spfDnsName(domain), spfRefuse, proxied = false, replaceCname = false),
         RecordSpec("TXT", dmarcDnsName, dmarcReject, proxied = false, replaceCname = false)
@@ -167,6 +194,18 @@ private[besom] object Names:
       RecordSpec("MX", mxDnsName, mxTarget, proxied = false, replaceCname = false, priority = Some(1)),
       RecordSpec("TXT", dmarcDnsName, dmarcNone, proxied = false, replaceCname = false)
     ))
+    if verifications.isEmpty then mail
+    else mail ++ verifications.map(verificationRecord(domain, _))
+
+  private def verificationRecord(domain: String, value: String): RecordSpec =
+    RecordSpec(
+      "TXT",
+      spfDnsName(domain),
+      quoteTxt(value),
+      proxied = false,
+      replaceCname = false,
+      pulumiSuffix = Some(verificationId(value))
+    )
 
   val alwaysUseHttpsSettingId: String = "always_use_https"
   val minTlsSettingId: String = "min_tls_version"

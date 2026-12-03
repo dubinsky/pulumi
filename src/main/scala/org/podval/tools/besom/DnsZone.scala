@@ -28,6 +28,7 @@ object DnsZone:
   * `proxied` does not imply Always Use HTTPS. Google origin emits HTTPS `on` without either flag.
   * Extra CNAMEs stay DNS-only. TTL `1` is Cloudflare automatic.
   * `DnsZone.BUCKET` (`c.storage.googleapis.com`) is a CNAME target for website buckets, not an apex mode.
+  * `verifications` are extra apex TXT values. The library quotes them. Default empty.
   */
 class DnsZone(
   domain: String,
@@ -41,7 +42,13 @@ class DnsZone(
   /** Auxiliary zone: do not CNAME to GitHub; redirect `@` and `www` to `www`. */
   alias: Boolean = false,
   /** Exact-path 301s, same Single Redirect ruleset as a host redirect (one per phase). */
-  pathRedirects: Seq[DnsZone.PathRedirect] = Seq.empty
+  pathRedirects: Seq[DnsZone.PathRedirect] = Seq.empty,
+  /** Extra apex TXT values, raw. The library quotes them the way it quotes SPF and DMARC.
+    * Google Search Console domain verification is `google-site-verification=<token>`.
+    * Empty leaves the zone unchanged. Each value is its own TXT on the apex name.
+    * Its Pulumi name carries a stable suffix so it does not replace the SPF record.
+    */
+  verifications: Seq[String] = Seq.empty
 )(using ctx: Context, cloudFlare: CloudFlare) extends WithResources:
 
   // pulumi import cloudflare:index/zone:Zone zone:<zone name> <zone id>
@@ -78,7 +85,9 @@ class DnsZone(
         //  5 alt2.aspmx.l.google.com
         //  10 alt3.aspmx.l.google.com
         //  10 alt4.aspmx.l.google.com
-        Names.mailRecords(domain, dkim).map { spec =>
+        // verifications are further apex TXT records. They register in this step after the
+        // mail records, on the Workspace path and on the refuse path. None: mail records only.
+        Names.mailRecords(domain, dkim, verifications).map { spec =>
           record(spec)
         }
 
@@ -220,7 +229,8 @@ class DnsZone(
       proxied = spec.proxied,
       ttl = Names.cloudflareAutomaticTtl,
       priority = spec.priority,
-      replaceCname = spec.replaceCname
+      replaceCname = spec.replaceCname,
+      pulumiSuffix = spec.pulumiSuffix
     )
 
   private def record(
@@ -230,7 +240,8 @@ class DnsZone(
     proxied: Boolean = false,
     ttl: Double = Names.cloudflareAutomaticTtl,
     priority: Option[Double] = None,
-    replaceCname: Boolean = false
+    replaceCname: Boolean = false,
+    pulumiSuffix: Option[String] = None
   ): Output[DnsRecord] =
     val args: DnsRecordArgs = DnsRecordArgs(
       zoneId = zoneId,
@@ -244,16 +255,25 @@ class DnsZone(
     // Alias and deleteBeforeReplace live in cloudflareReplaceCnameOptions. Google-origin www
     // is replaceCname = false and stays on cloudflareResourceOptions, with no alias.
     // Each branch calls its own inline name. Besom rejects a shared call as a resource name.
-    // Tests call replaceCnamePulumiName or dnsRecordPulumiName and do not keep a second if.
+    // Tests call replaceCnamePulumiName or dnsRecordPulumiName and do not copy this match.
+    // pulumiSuffix is the extra apex TXT. It is not replaceCname. The unsuffixed name would
+    // collide with SPF, so that branch stays on the 3-arg dnsRecordPulumiName.
     if replaceCname then
       DnsRecord(
         name = Names.replaceCnamePulumiName(domain, name),
         args = args,
         opts = cloudflareReplaceCnameOptions(Names.replaceCnameAlias(domain, name))
       )
-    else
-      DnsRecord(
-        name = Names.dnsRecordPulumiName(domain, typ, name),
-        args = args,
-        opts = cloudflareResourceOptions()
-      )
+    else pulumiSuffix match
+      case Some(suffix) =>
+        DnsRecord(
+          name = Names.dnsRecordPulumiName(domain, typ, name, suffix),
+          args = args,
+          opts = cloudflareResourceOptions()
+        )
+      case None =>
+        DnsRecord(
+          name = Names.dnsRecordPulumiName(domain, typ, name),
+          args = args,
+          opts = cloudflareResourceOptions()
+        )

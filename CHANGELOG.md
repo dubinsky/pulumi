@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- feat: `DnsZone.verifications` — extra apex TXT records (Google Search Console
+  `google-site-verification=<token>`), quoted like SPF. Pulumi name
+  `dnsRecord:<zone>-TXT-<apex>-<id>` does not collide with the SPF record. Default empty.
 - chore: Scala 3.10.1.
 - feat: `grok-bot` is a read-only service account for `pulumi preview` and `preview --refresh`.
   Organization roles default to `browser`, `iam.securityReviewer`, `iam.serviceAccountViewer`,
