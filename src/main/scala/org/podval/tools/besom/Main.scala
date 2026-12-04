@@ -113,7 +113,7 @@ abstract class Main(
       zeroTrust(zones)
     )
 
-    Stack(resources *)
+    additionalExports(Stack(resources *)
       .exports(
         domain = gcp.domain,
         project = gcp.provider.project,
@@ -123,7 +123,7 @@ abstract class Main(
         cloudFlareAccount = cloudFlare.accountId,
         // Forces keyFilePath, which is the privateKey.map that writes the JSON.
         grokBotKeyFile = grokBotKey.keyFilePath
-      )
+      ))
 
   def administrators(using gcp: Gcp): Seq[User]
 
@@ -155,6 +155,14 @@ abstract class Main(
     ctx: Context,
     cloudFlare: CloudFlare
   ): Seq[WithResources] = Seq.empty
+
+  // Named stack outputs on top of the ones Main already exports. Default leaves the
+  // stack unchanged. A homelab stack exports the tunnel token and the origin app's
+  // Google client here. The values are secret Outputs, so Pulumi prints [secret]
+  // unless `pulumi stack output --show-secrets` is asked for that name.
+  // Export names are chosen here, in the stack, because they name that app
+  // (cloudflaredGrampsToken), not a library resource.
+  def additionalExports(stack: Stack)(using ctx: Context): Stack = stack
 
   def groups(using
     ctx: Context,

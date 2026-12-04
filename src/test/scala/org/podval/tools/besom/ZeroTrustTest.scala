@@ -36,6 +36,8 @@ final class ZeroTrustTest extends AnyFunSuite:
   test("tunnel and access logical names"):
     assert(Names.tunnelPulumiName("gramps") == "tunnel:gramps")
     assert(Names.tunnelConfigPulumiName("gramps") == "tunnelConfig:gramps")
+    assert(Names.tunnelSecretPulumiName("gramps") == "tunnelSecret:gramps")
+    assert(Names.tunnelSecretBytes == 32)
     assert(Names.accessApplicationPulumiName("gramps") == "accessApplication:gramps")
     assert(Names.accessIdentityProviderPulumiName("Google") == "accessIdentityProvider:Google")
 
@@ -58,24 +60,31 @@ final class ZeroTrustTest extends AnyFunSuite:
     val bad = intercept[IllegalArgumentException](Names.requireAllowedEmails(Seq("dub")))
     assert(bad.getMessage == "allowed email is not an address: dub")
 
-  test("tunnel token text is one line and does not echo the token on failure"):
-    assert(Names.tunnelTokenText("  eyJhbGciOiJIUzI1NiJ9  ") == "eyJhbGciOiJIUzI1NiJ9\n")
-    val empty = intercept[IllegalArgumentException](Names.tunnelTokenText("  "))
-    assert(empty.getMessage == "Cloudflare tunnel token was empty")
-    val broken = intercept[IllegalArgumentException](Names.tunnelTokenText("ab\ncd"))
-    assert(broken.getMessage == "Cloudflare tunnel token was not a single line")
-    assert(!broken.getMessage.contains("ab"))
+  test("tunnel token matches cloudflared TunnelToken.Encode"):
+    // 32 bytes of 0x01. Go json.Marshal of TunnelSecret []byte, field order a, s, t,
+    // then base64.StdEncoding. Checked against `go run` of that struct.
+    val secret = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+    val expected =
+      "eyJhIjoiYjBhMTEwNzE1MWJmZjYwNWE3NDFjMDI3OTJiZDQwNWQiLCJzIjoiQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRT0iLCJ0IjoiZjcwZmY5ODUtYTRlZi00NjQzLWJiYmMtNGEwZWQ0ZmM4NDE1In0="
+    assert(Names.tunnelToken(accountId, tunnelUuid, secret) == expected)
+    assert(Names.tunnelToken(accountId, s"$accountId/$tunnelUuid", secret) == expected)
+    val decoded = new String(
+      java.util.Base64.getDecoder.decode(expected),
+      java.nio.charset.StandardCharsets.UTF_8
+    )
+    assert(decoded ==
+      s"""{"a":"$accountId","s":"$secret","t":"$tunnelUuid"}""")
+    val empty = intercept[IllegalArgumentException](Names.tunnelToken("", tunnelUuid, secret))
+    assert(empty.getMessage == "tunnel token account id was empty")
+    val bad = intercept[IllegalArgumentException](Names.tunnelToken(accountId, tunnelUuid, "not-base64"))
+    assert(bad.getMessage == "tunnel secret was not standard base64")
+    assert(!bad.getMessage.contains("not-base64"))
+    val short = intercept[IllegalArgumentException](Names.tunnelToken(accountId, tunnelUuid, "YQ=="))
+    assert(short.getMessage == "tunnel secret was shorter than 32 bytes")
 
-  test("google oauth config keys and the origin client json"):
+  test("google oauth config keys"):
     assert(Names.googleOAuthNamespace == "googleOAuth")
     assert(Names.googleOAuthAccessClientIdKey == "accessClientId")
     assert(Names.googleOAuthAccessClientSecretKey == "accessClientSecret")
     assert(Names.googleOAuthAppClientIdKey == "appClientId")
     assert(Names.googleOAuthAppClientSecretKey == "appClientSecret")
-    assert(Names.googleOAuthJson("client-id", "client-secret") ==
-      "{\"client_id\":\"client-id\",\"client_secret\":\"client-secret\"}\n")
-    assert(Names.googleOAuthJson("a\"b", "c\\d") ==
-      "{\"client_id\":\"a\\\"b\",\"client_secret\":\"c\\\\d\"}\n")
-    val empty = intercept[IllegalArgumentException](Names.googleOAuthJson("", "s3cr3t-value"))
-    assert(empty.getMessage == "google oauth client id and secret must be non-empty")
-    assert(!empty.getMessage.contains("s3cr3t-value"))

@@ -285,15 +285,18 @@ private[besom] object Names:
   def userResourceName(localPart: String, domain: String): String =
     s"user:${userEmail(localPart, domain)}"
 
-  // Remotely-managed cloudflared. configSrc cloudflare: the connector uses the token,
-  // not a local config file, and tunnelSecret stays unset.
+  // Remotely-managed cloudflared. configSrc cloudflare: ingress lives in Cloudflare.
+  // tunnelSecret is 32 random bytes, standard base64, generated here and sent on create.
+  // The run token is built locally from that secret. No token API call.
   val remoteTunnelConfigSrc: String = "cloudflare"
   val tunnelCatchAllService: String = "http_status:404"
   val tunnelCnameSuffix: String = "cfargotunnel.com"
+  // Cloudflare requires at least 32 bytes. cloudflared's own create uses 32.
+  val tunnelSecretBytes: Int = 32
 
   // Pulumi id is the tunnel UUID, or the import id with the UUID in the last segment
   // (`<account id>/<uuid>`, or `accounts/<account id>/<uuid>`). The CNAME and the token
-  // invoke want the UUID. An empty segment fails and names the id; the id is not a secret.
+  // want the UUID. An empty segment fails and names the id; the id is not a secret.
   def cloudflareUuid(id: String): String =
     val slash = id.lastIndexOf('/')
     val uuid = if slash < 0 then id else id.substring(slash + 1)
@@ -329,16 +332,30 @@ private[besom] object Names:
 
   inline def tunnelPulumiName(name: String): String = s"tunnel:$name"
   inline def tunnelConfigPulumiName(name: String): String = s"tunnelConfig:$name"
+  inline def tunnelSecretPulumiName(name: String): String = s"tunnelSecret:$name"
 
-  // One line, no surrounding whitespace. The file writer adds the trailing newline.
-  // The token is not part of the failure text.
-  def tunnelTokenText(token: String): String =
-    val trimmed = token.trim
-    if trimmed.isEmpty then
-      throw IllegalArgumentException("Cloudflare tunnel token was empty")
-    if trimmed.exists(c => c == '\n' || c == '\r') then
-      throw IllegalArgumentException("Cloudflare tunnel token was not a single line")
-    trimmed + "\n"
+  // cloudflared TunnelToken.Encode (connection/connection.go): json.Marshal of
+  // {a: account tag, s: secret bytes, t: tunnel UUID}, then base64.StdEncoding.
+  // encoding/json writes []byte as standard base64, struct order a, s, t, no spaces.
+  // `secretBase64` is that `s` value and the API's tunnel_secret. Failures name the
+  // problem and do not include the secret.
+  def tunnelToken(accountId: String, tunnelId: String, secretBase64: String): String =
+    val uuid = cloudflareUuid(tunnelId)
+    if accountId.isEmpty then
+      throw IllegalArgumentException("tunnel token account id was empty")
+    requireTunnelSecret(secretBase64)
+    val json = s"""{"a":${jsonString(accountId)},"s":${jsonString(secretBase64)},"t":${jsonString(uuid)}}"""
+    java.util.Base64.getEncoder.encodeToString(json.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+
+  private def requireTunnelSecret(secretBase64: String): Unit =
+    val decoded =
+      try java.util.Base64.getDecoder.decode(secretBase64)
+      catch case _: IllegalArgumentException =>
+        throw IllegalArgumentException("tunnel secret was not standard base64")
+    if decoded.length < tunnelSecretBytes then
+      throw IllegalArgumentException("tunnel secret was shorter than 32 bytes")
+    if java.util.Base64.getEncoder.encodeToString(decoded) != secretBase64 then
+      throw IllegalArgumentException("tunnel secret was not standard base64")
 
   val accessSessionDuration: String = "24h"
   val selfHostedAccessType: String = "self_hosted"
@@ -379,13 +396,6 @@ private[besom] object Names:
   val googleOAuthAccessClientSecretKey: String = "accessClientSecret"
   val googleOAuthAppClientIdKey: String = "appClientId"
   val googleOAuthAppClientSecretKey: String = "appClientSecret"
-
-  // Keys file for the origin app's own Google client. Not the Access client.
-  // Empty fails and does not include the value.
-  def googleOAuthJson(clientId: String, clientSecret: String): String =
-    if clientId.isEmpty || clientSecret.isEmpty then
-      throw IllegalArgumentException("google oauth client id and secret must be non-empty")
-    s"""{"client_id":${jsonString(clientId)},"client_secret":${jsonString(clientSecret)}}\n"""
 
   private def jsonString(value: String): String =
     val sb = new StringBuilder("\"")

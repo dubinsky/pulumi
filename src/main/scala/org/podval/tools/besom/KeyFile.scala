@@ -10,14 +10,6 @@ private[besom] object KeyFile:
   def grokBotKeyFile(projectDirectory: Path, infraProjectId: String): Path =
     keysDirectory(projectDirectory).resolve(s"grok-bot-$infraProjectId.json")
 
-  // cloudflared tunnel run token. One file per tunnel name.
-  def tunnelTokenFile(projectDirectory: Path, tunnelName: String): Path =
-    keysDirectory(projectDirectory).resolve(s"cloudflared-$tunnelName.token")
-
-  // Origin app's Google OAuth client (id and secret). Not the Cloudflare Access client.
-  def googleOAuthFile(projectDirectory: Path, appName: String): Path =
-    keysDirectory(projectDirectory).resolve(s"google-oauth-$appName.json")
-
   private def keysDirectory(projectDirectory: Path): Path =
     val absolute = projectDirectory.toAbsolutePath
     val parent = absolute.getParent

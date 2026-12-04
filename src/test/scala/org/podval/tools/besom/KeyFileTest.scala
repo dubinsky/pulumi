@@ -32,14 +32,6 @@ final class KeyFileTest extends AnyFunSuite:
     assert(KeyFile.shouldWriteCredentials(Some(json + "\n"), json) == true)
     assert(KeyFile.shouldWriteCredentials(Some(""), json) == true)
 
-  test("tunnel token and google oauth files sit next to the grok-bot key"):
-    assert(KeyFile.tunnelTokenFile(Path.of("/home/user/Podval/infra"), "gramps").toString ==
-      "/home/user/Podval/Keys/cloudflared-gramps.token")
-    assert(KeyFile.googleOAuthFile(Path.of("/home/user/Podval/infra"), "gramps").toString ==
-      "/home/user/Podval/Keys/google-oauth-gramps.json")
-    assert(KeyFile.tunnelTokenFile(Path.of("/home/user/OpenTorah/infra"), "gramps").toString ==
-      "/home/user/OpenTorah/Keys/cloudflared-gramps.token")
-
   test("writeIfChanged creates mode 0600 and skips identical bytes"):
     val root = Files.createTempDirectory("secret-file")
     val keys = root.resolve("Keys")

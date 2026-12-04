@@ -1,22 +1,18 @@
 package org.podval.tools.besom
 
-import besom.{Context, CustomResourceOptions, InvokeOptions, Output}
+import besom.{Context, CustomResourceOptions, Output}
 import besom.api.cloudflare.{Provider, ProviderArgs}
 import besom.internal.SpecResourceAlias
 
 // besom-cloudflare_3:6.20.0-core.0.5 plugin.json. Resources use the default provider, so the
 // version has to be on each of them; the provider resource option does not cover them.
-// The tunnel-token invoke uses cloudflareInvokeOptions. The "6.20.0" literal stays inline
-// on resources: Besom rejects a val in CustomResourceOptions. InvokeOptions.version is a String.
-val CloudflarePluginVersion: String = "6.20.0"
-
+// No Cloudflare invoke. The tunnel token is built locally from the secret this program
+// generates. The "6.20.0" literal stays inline: Besom rejects a val in CustomResourceOptions.
 def cloudflareResourceOptions(ignoreChanges: String*): CustomResourceOptions =
   CustomResourceOptions(
     version = "6.20.0",
     ignoreChanges = ignoreChanges
   )
-
-def cloudflareInvokeOptions: InvokeOptions = InvokeOptions(version = Some(CloudflarePluginVersion))
 
 // CNAME replaced by an A: the alias is the old CNAME logical name, and the A is deleteBeforeReplace.
 // Not an overload of cloudflareResourceOptions. This file does not format the alias.

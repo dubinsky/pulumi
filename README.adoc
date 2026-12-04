@@ -222,6 +222,7 @@ In `build.gradle`, we declare dependencies:
 - `org.virtuslab:besom-core_3:0.5.2`
 - `org.virtuslab:besom-gcp_3:9.0.0-core.0.5`
 - `org.virtuslab:besom-cloudflare_3:6.20.0-core.0.5`
+- `org.virtuslab:besom-random_3:4.18.2-core.0.5` when the stack uses `RemoteTunnel`
 - this library, via `includeBuild` of this repository (`../..` from `domain-infra/besom`)
 
 The sample requests `org.podval.tools:org.podval.tools.pulumi:0.6.0` and that `includeBuild` substitutes this checkout.
@@ -489,9 +490,19 @@ and `GoogleOAuthConfig`.
 
 A remotely-managed tunnel (`configSrc` `cloudflare`) sends one public hostname to an origin
 HTTP service with `httpHostHeader` set to that hostname, then `http_status:404`. The orange-cloud
-CNAME target is `<tunnel uuid>.cfargotunnel.com`. The tunnel token is written to
-`Keys/cloudflared-$name.token` next to the grok-bot key (mode 0600). It is not printed and it is
-not a stack output.
+CNAME target is `<tunnel uuid>.cfargotunnel.com`. The tunnel secret is 32 random bytes. The run
+token is standard base64 of `{"a": account, "s": secret, "t": uuid}`, the same encoding as
+cloudflared's `TunnelToken.Encode`. The program does not call Cloudflare's token endpoint and
+does not write the token to a file. `RemoteTunnel.token` is a secret Output. The stack exports
+it from `additionalExports`. `pulumi preview` prints `[secret]`. The value comes out only with:
+
+[source,shell]
+----
+$ pulumi stack output --show-secrets cloudflaredGrampsToken > cloudflared-gramps.token
+----
+
+`cloudflared tunnel run` with `TUNNEL_TOKEN_FILE` trims whitespace, so the newline from that
+redirect is fine. `chmod 600` the file.
 
 The Access application is self-hosted, session `24h`, one identity provider, auto-redirect on.
 Its allow policy is an explicit email list (one include per address).
@@ -509,8 +520,9 @@ $ pulumi config set --secret googleOAuth:appClientId '<origin app client id>'
 $ pulumi config set --secret googleOAuth:appClientSecret '<origin app client secret>'
 ----
 
-The origin app's client is written to `Keys/google-oauth-$appName.json`. The Access client is
-only an input of the Google identity provider.
+The Access pair is the input of the Google identity provider. The origin app's pair is exported
+the same way as the tunnel token (`grampsGoogleClientId`, `grampsGoogleClientSecret`). Nothing
+is written under `Keys`.
 
 `pulumi up` needs these additional account token permissions (the zone permissions above stay):
 
@@ -522,11 +534,10 @@ The provider also accepts `Cloudflare One Connectors` Edit or `Cloudflare One Co
 Edit in place of `Cloudflare Tunnel` Edit. One of those three is enough.
 
 A read-only preview token uses the Read form of those three, plus Zone Read, DNS Read, Zone
-Settings Read, and Single Redirect Read. The tunnel-token endpoint does not accept a Read
-permission. Preview of a tunnel that already exists calls that endpoint, so that preview needs
-`Cloudflare Tunnel` Edit (or one of the two Cloudflare One Edit permissions above) for the token
-read. This library does not change any token or any GCP service-account role.
-No GCP role is added for this. `terraform` and `grok-bot` keep the roles they already have.
+Settings Read, and Single Redirect Read. Preview does not read the tunnel token from Cloudflare,
+so Tunnel Edit is not required for `pulumi preview` or `preview --refresh`. This library does
+not change any token or any GCP service-account role. No GCP role is added for this.
+`terraform` and `grok-bot` keep the roles they already have.
 
 == References
 
