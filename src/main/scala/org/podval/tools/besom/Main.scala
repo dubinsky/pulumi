@@ -90,6 +90,9 @@ abstract class Main(
 
     // Stack receives these Outputs. One built inside flatMap stays in the graph only by being here.
     // Main calls WithResources once here, after groups() and dnsZones() have already run.
+    // dnsZones runs before zeroTrust, so a tunnel can use the zone instance just built.
+    // zeroTrust is appended. Registration of the resources above stays in this order.
+    val zones: Seq[DnsZone] = dnsZones
     val resources: Seq[Output[?]] = Seq(
       gcp.provider,
       cloudFlare.provider
@@ -105,8 +108,9 @@ abstract class Main(
         adminsGroup
       ) ++
       groups ++
-      dnsZones ++
-      this.resources(infraProject)
+      zones ++
+      this.resources(infraProject) ++
+      zeroTrust(zones)
     )
 
     Stack(resources *)
@@ -143,6 +147,14 @@ abstract class Main(
     ctx: Context,
     cloudFlare: CloudFlare
   ): Seq[DnsZone]
+
+  // Tunnel, Access application, and the Google IdP. Default empty, so a stack that does
+  // not publish a homelab app does not read googleOAuth config. Called with the zones
+  // dnsZones just returned, after that call.
+  def zeroTrust(zones: Seq[DnsZone])(using
+    ctx: Context,
+    cloudFlare: CloudFlare
+  ): Seq[WithResources] = Seq.empty
 
   def groups(using
     ctx: Context,

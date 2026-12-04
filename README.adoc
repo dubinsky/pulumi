@@ -481,6 +481,53 @@ variable `CLOUDFLARE_API_TOKEN`, from where it gets picked up by the Pulumi Clou
 
 To find out CloudFlare account id, copy it using the three dots menu in the CloudFlare account home.
 
+=== Zero Trust homelab
+
+`Main.zeroTrust` is empty unless a stack overrides it. The building blocks are `RemoteTunnel`,
+`DnsZone.proxiedCname` (called by the tunnel), `SelfHostedAccess`, `GoogleAccessIdentityProvider`,
+and `GoogleOAuthConfig`.
+
+A remotely-managed tunnel (`configSrc` `cloudflare`) sends one public hostname to an origin
+HTTP service with `httpHostHeader` set to that hostname, then `http_status:404`. The orange-cloud
+CNAME target is `<tunnel uuid>.cfargotunnel.com`. The tunnel token is written to
+`Keys/cloudflared-$name.token` next to the grok-bot key (mode 0600). It is not printed and it is
+not a stack output.
+
+The Access application is self-hosted, session `24h`, one identity provider, auto-redirect on.
+Its allow policy is an explicit email list (one include per address).
+
+Google OAuth web clients are not created in GCP. `gcp.iap.Client` is the IAP OAuth Admin API,
+shut down on 2026-03-19, and could not set a redirect URI. `gcp.iam.OauthClient` is a Workforce
+Identity Federation client, not an `accounts.google.com` client. The ids and secrets are Pulumi
+secret config:
+
+[source,shell]
+----
+$ pulumi config set --secret googleOAuth:accessClientId '<cloudflare access client id>'
+$ pulumi config set --secret googleOAuth:accessClientSecret '<cloudflare access client secret>'
+$ pulumi config set --secret googleOAuth:appClientId '<origin app client id>'
+$ pulumi config set --secret googleOAuth:appClientSecret '<origin app client secret>'
+----
+
+The origin app's client is written to `Keys/google-oauth-$appName.json`. The Access client is
+only an input of the Google identity provider.
+
+`pulumi up` needs these additional account token permissions (the zone permissions above stay):
+
+- Account `Cloudflare Tunnel` Edit
+- Account `Access: Apps and Policies` Edit
+- Account `Access: Organizations, Identity Providers, and Groups` Edit
+
+The provider also accepts `Cloudflare One Connectors` Edit or `Cloudflare One Connector: cloudflared`
+Edit in place of `Cloudflare Tunnel` Edit. One of those three is enough.
+
+A read-only preview token uses the Read form of those three, plus Zone Read, DNS Read, Zone
+Settings Read, and Single Redirect Read. The tunnel-token endpoint does not accept a Read
+permission. Preview of a tunnel that already exists calls that endpoint, so that preview needs
+`Cloudflare Tunnel` Edit (or one of the two Cloudflare One Edit permissions above) for the token
+read. This library does not change any token or any GCP service-account role.
+No GCP role is added for this. `terraform` and `grok-bot` keep the roles they already have.
+
 == References
 
 - https://admin.google.com/ac/owl/domainwidedelegation[domain-wide delegation]

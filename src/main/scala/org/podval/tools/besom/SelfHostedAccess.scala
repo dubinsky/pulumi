@@ -1,0 +1,53 @@
+package org.podval.tools.besom
+
+import besom.{Context, Output}
+import besom.api.cloudflare.{ZeroTrustAccessApplication, ZeroTrustAccessApplicationArgs}
+import besom.api.cloudflare.inputs.{ZeroTrustAccessApplicationDestinationArgs,
+  ZeroTrustAccessApplicationPolicyArgs, ZeroTrustAccessApplicationPolicyIncludeArgs,
+  ZeroTrustAccessApplicationPolicyIncludeEmailArgs}
+
+// Self-hosted Access application for one hostname.
+// Session duration defaults to 24h. allowedIdps is only `identityProviderId`, and
+// autoRedirectToIdentity is true, so login goes straight to that IdP (Google).
+// The allow policy includes one email rule per address (OR). Nothing else is included.
+// An empty list fails in requireAllowedEmails before the resource is built.
+// domain is the hostname shown for the app. destinations is the public URI Access matches.
+final class SelfHostedAccess(
+  name: String,
+  hostname: String,
+  allowedEmails: Seq[String],
+  identityProviderId: Output[String],
+  sessionDuration: String = Names.accessSessionDuration
+)(using ctx: Context, cloudFlare: CloudFlare) extends WithResources:
+
+  private val emails: Seq[String] = Names.requireAllowedEmails(allowedEmails)
+
+  val application: Output[ZeroTrustAccessApplication] = ZeroTrustAccessApplication(
+    Names.accessApplicationPulumiName(name),
+    ZeroTrustAccessApplicationArgs(
+      accountId = cloudFlare.accountId,
+      name = name,
+      `type` = Names.selfHostedAccessType,
+      domain = hostname,
+      sessionDuration = sessionDuration,
+      autoRedirectToIdentity = Names.accessAutoRedirectToIdentity,
+      allowedIdps = Seq(identityProviderId),
+      destinations = Seq(ZeroTrustAccessApplicationDestinationArgs(
+        `type` = Names.accessPublicDestinationType,
+        uri = hostname
+      )),
+      policies = Seq(ZeroTrustAccessApplicationPolicyArgs(
+        name = Names.accessAllowPolicyName,
+        decision = Names.accessAllowDecision,
+        precedence = Names.accessPolicyPrecedence,
+        includes = emails.map { email =>
+          ZeroTrustAccessApplicationPolicyIncludeArgs(
+            email = ZeroTrustAccessApplicationPolicyIncludeEmailArgs(email = email)
+          )
+        }
+      ))
+    ),
+    cloudflareResourceOptions()
+  )
+
+  override def resources: Seq[Output[?]] = Seq(application)

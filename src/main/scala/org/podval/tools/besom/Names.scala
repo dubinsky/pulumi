@@ -284,3 +284,119 @@ private[besom] object Names:
 
   def userResourceName(localPart: String, domain: String): String =
     s"user:${userEmail(localPart, domain)}"
+
+  // Remotely-managed cloudflared. configSrc cloudflare: the connector uses the token,
+  // not a local config file, and tunnelSecret stays unset.
+  val remoteTunnelConfigSrc: String = "cloudflare"
+  val tunnelCatchAllService: String = "http_status:404"
+  val tunnelCnameSuffix: String = "cfargotunnel.com"
+
+  // Pulumi id is the tunnel UUID, or the import id with the UUID in the last segment
+  // (`<account id>/<uuid>`, or `accounts/<account id>/<uuid>`). The CNAME and the token
+  // invoke want the UUID. An empty segment fails and names the id; the id is not a secret.
+  def cloudflareUuid(id: String): String =
+    val slash = id.lastIndexOf('/')
+    val uuid = if slash < 0 then id else id.substring(slash + 1)
+    if uuid.isEmpty then
+      throw IllegalArgumentException(s"Cloudflare resource id had no uuid: $id")
+    uuid
+
+  def tunnelCnameTarget(id: String): String =
+    s"${cloudflareUuid(id)}.$tunnelCnameSuffix"
+
+  // Host header sent to the origin is the public hostname. cloudflared's default is the
+  // service host (127.0.0.1), which breaks Gramps Web's own Google OIDC.
+  // Cookie and Set-Cookie are not in this spec: the tunnel forwards them, and there is
+  // no header filter to turn off. The catch-all is last and has no hostname.
+  final case class TunnelIngressRule(
+    hostname: Option[String],
+    service: String,
+    httpHostHeader: Option[String]
+  ) derives CanEqual
+
+  def remoteTunnelIngress(hostname: String, service: String): Seq[TunnelIngressRule] =
+    Seq(
+      TunnelIngressRule(Some(hostname), service, Some(hostname)),
+      TunnelIngressRule(None, tunnelCatchAllService, None)
+    )
+
+  // `gramps.podval.org` in zone `podval.org` is the record name `gramps`.
+  def dnsLabel(hostname: String, zoneDomain: String): String =
+    val suffix = "." + zoneDomain
+    if hostname == zoneDomain then "@"
+    else if hostname.endsWith(suffix) then hostname.stripSuffix(suffix)
+    else throw IllegalArgumentException(s"$hostname is not in zone $zoneDomain")
+
+  inline def tunnelPulumiName(name: String): String = s"tunnel:$name"
+  inline def tunnelConfigPulumiName(name: String): String = s"tunnelConfig:$name"
+
+  // One line, no surrounding whitespace. The file writer adds the trailing newline.
+  // The token is not part of the failure text.
+  def tunnelTokenText(token: String): String =
+    val trimmed = token.trim
+    if trimmed.isEmpty then
+      throw IllegalArgumentException("Cloudflare tunnel token was empty")
+    if trimmed.exists(c => c == '\n' || c == '\r') then
+      throw IllegalArgumentException("Cloudflare tunnel token was not a single line")
+    trimmed + "\n"
+
+  val accessSessionDuration: String = "24h"
+  val selfHostedAccessType: String = "self_hosted"
+  val accessAllowDecision: String = "allow"
+  val accessAllowPolicyName: String = "allow-emails"
+  val accessPolicyPrecedence: Int = 1
+  val accessAutoRedirectToIdentity: Boolean = true
+  val accessPublicDestinationType: String = "public"
+  val googleIdentityProviderType: String = "google"
+
+  inline def accessApplicationPulumiName(name: String): String = s"accessApplication:$name"
+  inline def accessIdentityProviderPulumiName(name: String): String = s"accessIdentityProvider:$name"
+
+  // Team host is `podvalorg.cloudflareaccess.com`. The path is Cloudflare's, not the app's.
+  def cloudflareAccessCallback(teamHost: String): String =
+    s"https://$teamHost/cdn-cgi/access/callback"
+
+  // Include rules are OR. One email per rule, order kept. Empty fails closed.
+  def requireAllowedEmails(emails: Seq[String]): Seq[String] =
+    if emails.isEmpty then
+      throw IllegalArgumentException("allowed email list is empty")
+    emails.foreach { email =>
+      val bad =
+        email != email.trim ||
+        email.exists(_.isWhitespace) ||
+        !email.contains('@') ||
+        email.startsWith("@") ||
+        email.endsWith("@")
+      if bad then
+        throw IllegalArgumentException(s"allowed email is not an address: $email")
+    }
+    emails
+
+  // Pulumi config namespace googleOAuth. Values are set with `pulumi config set --secret`.
+  // The literals are repeated at the Config calls. Besom's NonEmptyString wants a literal.
+  val googleOAuthNamespace: String = "googleOAuth"
+  val googleOAuthAccessClientIdKey: String = "accessClientId"
+  val googleOAuthAccessClientSecretKey: String = "accessClientSecret"
+  val googleOAuthAppClientIdKey: String = "appClientId"
+  val googleOAuthAppClientSecretKey: String = "appClientSecret"
+
+  // Keys file for the origin app's own Google client. Not the Access client.
+  // Empty fails and does not include the value.
+  def googleOAuthJson(clientId: String, clientSecret: String): String =
+    if clientId.isEmpty || clientSecret.isEmpty then
+      throw IllegalArgumentException("google oauth client id and secret must be non-empty")
+    s"""{"client_id":${jsonString(clientId)},"client_secret":${jsonString(clientSecret)}}\n"""
+
+  private def jsonString(value: String): String =
+    val sb = new StringBuilder("\"")
+    value.foreach {
+      case '"' => sb.append("\\\"")
+      case '\\' => sb.append("\\\\")
+      case '\n' => sb.append("\\n")
+      case '\r' => sb.append("\\r")
+      case '\t' => sb.append("\\t")
+      case c if c < ' ' => sb.append("\\u%04x".format(c.toInt))
+      case c => sb.append(c)
+    }
+    sb.append('"')
+    sb.toString

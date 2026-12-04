@@ -5,6 +5,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- feat: remotely-managed Cloudflare Tunnel (`RemoteTunnel`), proxied tunnel CNAME
+  (`DnsZone.proxiedCname`), Access self-hosted application (`SelfHostedAccess`), and a
+  Google Access identity provider (`GoogleAccessIdentityProvider`). `Main.zeroTrust`
+  is where a stack builds them; the default is empty.
+  The tunnel token is written to `Keys/cloudflared-$name.token` (mode 0600) and is not
+  a stack output. Ingress sets `httpHostHeader` to the public hostname and ends in
+  `http_status:404`.
+- feat: `GoogleOAuthConfig` reads Pulumi secret config `googleOAuth:accessClientId`,
+  `accessClientSecret`, `appClientId`, and `appClientSecret`. The origin app's client
+  is written to `Keys/google-oauth-$appName.json`. GCP has no resource for an ordinary
+  external OAuth web client with a custom redirect URI (`gcp.iap.Client` is the shut-down
+  IAP API; `gcp.iam.OauthClient` is workforce identity).
 - feat: `DnsZone.verifications` — extra apex TXT records (Google Search Console
   `google-site-verification=<token>`), quoted like SPF. Pulumi name
   `dnsRecord:<zone>-TXT-<apex>-<id>` does not collide with the SPF record. Default empty.
