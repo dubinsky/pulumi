@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- change: `grokBotKey` is a secret stack output of the decoded grok-bot credentials JSON.
+  The program no longer writes `Keys/grok-bot-$project.json`.
 - feat: remotely-managed Cloudflare Tunnel (`RemoteTunnel`), proxied tunnel CNAME
   (`DnsZone.proxiedCname`), Access self-hosted application (`SelfHostedAccess`), and a
   Google Access identity provider (`GoogleAccessIdentityProvider`). `Main.zeroTrust`

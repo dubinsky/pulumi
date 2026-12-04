@@ -58,17 +58,14 @@ abstract class Main(
       projectRoles = Seq.empty
     )
 
-    // Keys is a sibling of the project directory. pulumi runs this program with the JVM
-    // working directory set to the directory that contains Pulumi.yaml, so Path.of("")
-    // is that directory: ~/Podval/infra writes ~/Podval/Keys/grok-bot-podval-infra.json.
     // terraform@ creates the key, so it keeps key admin. grok-bot does not.
+    // credentials is a secret stack output (grokBotKey). The program does not write a file.
     val grokBotKey: ServiceAccountKey = ServiceAccountKey(
       accountPulumiName = Names.serviceAccountPulumiName("grok-bot", infraProjectId),
       account = grokBotServiceAccount.account,
       keyAdmins = Seq(
         "terraform" -> terraformServiceAccount.account
-      ),
-      keyFile = KeyFile.grokBotKeyFile(java.nio.file.Path.of(""), infraProjectId)
+      )
     )
 
     // State objects only. storage.bucketViewer on the org covers bucket metadata.
@@ -121,8 +118,8 @@ abstract class Main(
         billingAccount = gcp.billingAccountId,
         directoryCustomer = gcp.directoryCustomerId,
         cloudFlareAccount = cloudFlare.accountId,
-        // Forces keyFilePath, which is the privateKey.map that writes the JSON.
-        grokBotKeyFile = grokBotKey.keyFilePath
+        // Forces credentials, the privateKey map that decodes the JSON. Secret output.
+        grokBotKey = grokBotKey.credentials
       ))
 
   def administrators(using gcp: Gcp): Seq[User]

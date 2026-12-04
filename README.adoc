@@ -244,11 +244,18 @@ That run uses the project directory, the directory that contains `Pulumi.yaml`, 
 Besom starts `gradlew run --console=plain` there, and Gradle's `run` task starts the application JVM with the same
 directory (`workingDir` defaults to the project directory, including when the Gradle daemon itself was started somewhere
 else).
-The library writes the grok-bot JSON key beside that directory: the parent of `Path.of("").toAbsolutePath`, then `Keys`,
-then `grok-bot-$infraProjectId.json`.
-A checkout at `~/Podval/infra` writes `~/Podval/Keys/grok-bot-podval-infra.json`.
-`~/OpenTorah/infra` and `~/CognoMath/infra` resolve the same way.
-`Keys` is not created if it is missing; the run fails and names that path.
+The grok-bot credentials JSON is the secret stack output `grokBotKey`. `pulumi preview` prints `[secret]`.
+The program does not write a file. On the machine that runs `pulumi up`:
+
+[source,shell]
+----
+$ pulumi stack output --show-secrets grokBotKey > ../Keys/grok-bot-podval-infra.json
+$ chmod 600 ../Keys/grok-bot-podval-infra.json
+----
+
+`~/OpenTorah/infra` writes `../Keys/grok-bot-opentorah-infra.json`, and `~/CognoMath/infra` writes
+`../Keys/grok-bot-cognomath-infra.json`. `Keys` is created by hand. The Grok Bot computer keeps
+reading that file. It does not produce the file.
 
 The sample is that one Scala file, in link:domain-infra/besom/src[domain-infra/besom/src].
 
