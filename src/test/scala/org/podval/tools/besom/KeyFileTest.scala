@@ -32,6 +32,29 @@ final class KeyFileTest extends AnyFunSuite:
     assert(KeyFile.shouldWriteCredentials(Some(json + "\n"), json) == true)
     assert(KeyFile.shouldWriteCredentials(Some(""), json) == true)
 
+  test("writeIfChanged creates mode 0600 and skips identical bytes"):
+    val root = Files.createTempDirectory("secret-file")
+    val keys = root.resolve("Keys")
+    val keyFile = keys.resolve("cloudflared-gramps.token")
+    try
+      Files.createDirectory(keys)
+      val first = "token-line\n"
+      assert(KeyFile.writeIfChanged(keyFile, first) == keyFile.toString)
+      assert(Files.readString(keyFile) == first)
+      val mode = Files.getPosixFilePermissions(keyFile)
+      val ownerReadWrite = java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")
+      assert(mode.equals(ownerReadWrite))
+      val modified = Files.getLastModifiedTime(keyFile)
+      assert(KeyFile.writeIfChanged(keyFile, first) == keyFile.toString)
+      assert(Files.getLastModifiedTime(keyFile).equals(modified))
+      assert(KeyFile.writeIfChanged(keyFile, "other-line\n") == keyFile.toString)
+      assert(Files.readString(keyFile) == "other-line\n")
+      assert(Files.getPosixFilePermissions(keyFile).equals(mode))
+    finally
+      Files.deleteIfExists(keyFile)
+      if Files.exists(keys) then Files.delete(keys)
+      Files.deleteIfExists(root)
+
   test("a missing Keys directory is named and is not created"):
     val root = Files.createTempDirectory("grok-bot-keys")
     val keys = root.resolve("Keys")

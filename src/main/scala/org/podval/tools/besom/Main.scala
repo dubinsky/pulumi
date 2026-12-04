@@ -90,6 +90,9 @@ abstract class Main(
 
     // Stack receives these Outputs. One built inside flatMap stays in the graph only by being here.
     // Main calls WithResources once here, after groups() and dnsZones() have already run.
+    // dnsZones runs before zeroTrust, so a tunnel can use the zone instance just built.
+    // zeroTrust is appended. Registration of the resources above stays in this order.
+    val zones: Seq[DnsZone] = dnsZones
     val resources: Seq[Output[?]] = Seq(
       gcp.provider,
       cloudFlare.provider
@@ -105,11 +108,12 @@ abstract class Main(
         adminsGroup
       ) ++
       groups ++
-      dnsZones ++
-      this.resources(infraProject)
+      zones ++
+      this.resources(infraProject) ++
+      zeroTrust(zones)
     )
 
-    Stack(resources *)
+    additionalExports(Stack(resources *)
       .exports(
         domain = gcp.domain,
         project = gcp.provider.project,
@@ -119,7 +123,7 @@ abstract class Main(
         cloudFlareAccount = cloudFlare.accountId,
         // Forces keyFilePath, which is the privateKey.map that writes the JSON.
         grokBotKeyFile = grokBotKey.keyFilePath
-      )
+      ))
 
   def administrators(using gcp: Gcp): Seq[User]
 
@@ -143,6 +147,22 @@ abstract class Main(
     ctx: Context,
     cloudFlare: CloudFlare
   ): Seq[DnsZone]
+
+  // Tunnel, Access application, and the Google IdP. Default empty, so a stack that does
+  // not publish a homelab app does not read googleOAuth config. Called with the zones
+  // dnsZones just returned, after that call.
+  def zeroTrust(zones: Seq[DnsZone])(using
+    ctx: Context,
+    cloudFlare: CloudFlare
+  ): Seq[WithResources] = Seq.empty
+
+  // Named stack outputs on top of the ones Main already exports. Default leaves the
+  // stack unchanged. A homelab stack exports the tunnel token and the origin app's
+  // Google client here. The values are secret Outputs, so Pulumi prints [secret]
+  // unless `pulumi stack output --show-secrets` is asked for that name.
+  // Export names are chosen here, in the stack, because they name that app
+  // (cloudflaredGrampsToken), not a library resource.
+  def additionalExports(stack: Stack)(using ctx: Context): Stack = stack
 
   def groups(using
     ctx: Context,

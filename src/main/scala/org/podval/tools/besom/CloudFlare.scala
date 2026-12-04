@@ -6,7 +6,8 @@ import besom.internal.SpecResourceAlias
 
 // besom-cloudflare_3:6.20.0-core.0.5 plugin.json. Resources use the default provider, so the
 // version has to be on each of them; the provider resource option does not cover them.
-// No Cloudflare invoke. The "6.20.0" literal stays inline: Besom rejects a val in CustomResourceOptions.
+// No Cloudflare invoke. The tunnel token is built locally from the secret this program
+// generates. The "6.20.0" literal stays inline: Besom rejects a val in CustomResourceOptions.
 def cloudflareResourceOptions(ignoreChanges: String*): CustomResourceOptions =
   CustomResourceOptions(
     version = "6.20.0",

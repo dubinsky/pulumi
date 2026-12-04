@@ -31,7 +31,7 @@ object DnsZone:
   * `verifications` are extra apex TXT values. The library quotes them. Default empty.
   */
 class DnsZone(
-  domain: String,
+  val domain: String,
   www: String,
   cnames: Seq[(String, String)] = Seq.empty,
   dkim: Option[String] = None,
@@ -216,6 +216,24 @@ class DnsZone(
         `type` = "CAA",
         name = Names.caaDnsName,
         data = DnsRecordDataArgs(flags = JsNumber(Names.caaFlags), tag = tag, value = ca),
+        ttl = Names.cloudflareAutomaticTtl
+      ),
+      opts = cloudflareResourceOptions()
+    )
+
+  /** Orange-cloud CNAME. Constructor `cnames` stay DNS-only.
+    * `target` is an Output because a tunnel CNAME is `<uuid>.cfargotunnel.com`.
+    * TTL is Cloudflare automatic. The caller includes this Output in its resources.
+    */
+  def proxiedCname(host: String, target: Output[String]): Output[DnsRecord] =
+    DnsRecord(
+      name = Names.dnsRecordPulumiName(domain, "CNAME", host),
+      args = DnsRecordArgs(
+        zoneId = zoneId,
+        `type` = "CNAME",
+        name = host,
+        content = target,
+        proxied = true,
         ttl = Names.cloudflareAutomaticTtl
       ),
       opts = cloudflareResourceOptions()

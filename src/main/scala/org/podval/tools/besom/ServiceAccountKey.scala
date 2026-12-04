@@ -4,8 +4,7 @@ import besom.{Context, Output}
 import besom.api.gcp.serviceaccount.{Account, IamMember, IamMemberArgs, Key, KeyArgs}
 
 import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Path, StandardCopyOption}
-import java.nio.file.attribute.PosixFilePermissions
+import java.nio.file.Path
 import java.util.Base64
 
 // JSON key for grok-bot. terraform@ creates it, so terraform@ needs key admin on this
@@ -48,17 +47,7 @@ final class ServiceAccountKey(
   // Pulumi itself authenticates with GOOGLE_CREDENTIALS from .envrc, never with this file.
   // Leave the file untouched when it already holds this JSON.
   private def writeCredentials(privateKey: String): String =
-    val json = credentialsJson(privateKey)
-    KeyFile.requireKeysDirectory(keyFile)
-    if KeyFile.shouldWriteCredentials(existingCredentials(keyFile), json) then
-      val tmp = keyFile.resolveSibling(keyFile.getFileName.toString + ".tmp")
-      Files.writeString(tmp, json)
-      Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-------"))
-      Files.move(tmp, keyFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-    keyFile.toString
-
-  private def existingCredentials(path: Path): Option[String] =
-    if Files.isRegularFile(path) then Some(Files.readString(path)) else None
+    KeyFile.writeIfChanged(keyFile, credentialsJson(privateKey))
 
   private def credentialsJson(privateKey: String): String =
     val trimmed = privateKey.trim
