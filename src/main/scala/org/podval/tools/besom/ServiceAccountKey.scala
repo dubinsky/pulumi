@@ -3,18 +3,14 @@ package org.podval.tools.besom
 import besom.{Context, Output}
 import besom.api.gcp.serviceaccount.{Account, IamMember, IamMemberArgs, Key, KeyArgs}
 
-import java.nio.charset.StandardCharsets
-import java.nio.file.Path
-import java.util.Base64
-
 // JSON key for grok-bot. terraform@ creates it, so terraform@ needs key admin on this
 // account before the key resource. grok-bot does not: iam.serviceAccountViewer covers keys.get.
-// The provider returns the JSON base64-encoded. The file written here is the decoded credentials file.
+// The provider returns the JSON base64-encoded. credentials is the decoded JSON, a secret
+// Output. Main exports it as grokBotKey. The program does not write a file.
 final class ServiceAccountKey(
   accountPulumiName: String,
   account: Output[Account],
-  keyAdmins: Seq[(String, Output[Account])],
-  keyFile: Path
+  keyAdmins: Seq[(String, Output[Account])]
 )(using ctx: Context) extends WithResources:
 
   // Register these during preview. A for-comprehension would wait for the account name and the
@@ -36,24 +32,10 @@ final class ServiceAccountKey(
       privateKeyType = "TYPE_GOOGLE_CREDENTIALS_FILE"
     ), gcpServiceAccountKeyOptions(keyAdminMembers))
 
-  // Derived from the secret, so Pulumi treats the path as secret too. The value is only the path.
-  // The export grokBotKeyFile forces this map.
-  val keyFilePath: Output[String] =
-    key.flatMap(_.privateKey).map(writeCredentials)
+  // privateKey is a provider secret. Output.secret keeps the decoded JSON secret
+  // if that flag were ever dropped. The export grokBotKey forces this map.
+  // The value is not logged.
+  val credentials: Output[String] =
+    key.flatMap(_.privateKey).map(ServiceAccountCredentials.json).flatMap(json => Output.secret(json))
 
-  override def resources: Seq[Output[?]] = keyAdminMembers :+ key
-
-  // This library reads the file only to compare contents and skip an unchanged write.
-  // Pulumi itself authenticates with GOOGLE_CREDENTIALS from .envrc, never with this file.
-  // Leave the file untouched when it already holds this JSON.
-  private def writeCredentials(privateKey: String): String =
-    KeyFile.writeIfChanged(keyFile, credentialsJson(privateKey))
-
-  private def credentialsJson(privateKey: String): String =
-    val trimmed = privateKey.trim
-    val decoded =
-      if trimmed.startsWith("{") then trimmed
-      else new String(Base64.getMimeDecoder.decode(trimmed), StandardCharsets.UTF_8)
-    if !decoded.contains("\"client_email\"") || !decoded.contains("\"private_key\"") then
-      throw IllegalArgumentException("service account key was not a credentials JSON file")
-    if decoded.endsWith("\n") then decoded else decoded + "\n"
+  override def resources: Seq[Output[?]] = keyAdminMembers :+ key :+ credentials
