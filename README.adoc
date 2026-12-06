@@ -493,7 +493,7 @@ To find out CloudFlare account id, copy it using the three dots menu in the Clou
 
 `Main.zeroTrust` is empty unless a stack overrides it. The building blocks are `RemoteTunnel`,
 `DnsZone.proxiedCname` (called by the tunnel), `SelfHostedAccess`, `GoogleAccessIdentityProvider`,
-and `GoogleOAuthConfig`.
+and `GoogleOAuthClient`.
 
 A remotely-managed tunnel (`configSrc` `cloudflare`) sends one public hostname to an origin
 HTTP service with `httpHostHeader` set to that hostname, then `http_status:404`. The orange-cloud
@@ -516,20 +516,21 @@ Its allow policy is an explicit email list (one include per address).
 
 Google OAuth web clients are not created in GCP. `gcp.iap.Client` is the IAP OAuth Admin API,
 shut down on 2026-03-19, and could not set a redirect URI. `gcp.iam.OauthClient` is a Workforce
-Identity Federation client, not an `accounts.google.com` client. The ids and secrets are Pulumi
-secret config:
+Identity Federation client, not an `accounts.google.com` client. The id and secret are Pulumi
+secret config, one name per web client. The Cloudflare Access client is shared by all Access
+apps in the account. Each origin app with its own Google sign-in gets its own name.
 
 [source,shell]
 ----
-$ pulumi config set --secret googleOAuth:accessClientId '<cloudflare access client id>'
-$ pulumi config set --secret googleOAuth:accessClientSecret '<cloudflare access client secret>'
-$ pulumi config set --secret googleOAuth:appClientId '<origin app client id>'
-$ pulumi config set --secret googleOAuth:appClientSecret '<origin app client secret>'
+$ pulumi config set --secret googleOAuth:cloudflareAccessClientId '...'
+$ pulumi config set --secret googleOAuth:cloudflareAccessClientSecret '...'
+$ pulumi config set --secret googleOAuth:grampsClientId '...'
+$ pulumi config set --secret googleOAuth:grampsClientSecret '...'
 ----
 
-The Access pair is the input of the Google identity provider. The origin app's pair is exported
-the same way as the tunnel token (`grampsGoogleClientId`, `grampsGoogleClientSecret`). Nothing
-is written under `Keys`.
+`GoogleOAuthClient("cloudflareAccess").clientId` and `.clientSecret` are the input of the
+Google identity provider. `GoogleOAuthClient("gramps")` is what a stack exports from
+`additionalExports`, the same way as the tunnel token. Nothing is written under `Keys`.
 
 `pulumi up` needs these additional account token permissions (the zone permissions above stay):
 

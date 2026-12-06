@@ -389,13 +389,30 @@ private[besom] object Names:
     }
     emails
 
-  // Pulumi config namespace googleOAuth. Values are set with `pulumi config set --secret`.
-  // The literals are repeated at the Config calls. Besom's NonEmptyString wants a literal.
+  // Pulumi config namespace googleOAuth. One name per Google OAuth web client.
+  // Keys are `<name>ClientId` and `<name>ClientSecret`, set with
+  // `pulumi config set --secret googleOAuth:<name>ClientId`.
+  // The namespace literal is repeated at Config("googleOAuth"). NonEmptyString rejects a val there.
   val googleOAuthNamespace: String = "googleOAuth"
-  val googleOAuthAccessClientIdKey: String = "accessClientId"
-  val googleOAuthAccessClientSecretKey: String = "accessClientSecret"
-  val googleOAuthAppClientIdKey: String = "appClientId"
-  val googleOAuthAppClientSecretKey: String = "appClientSecret"
+
+  def googleOAuthClientIdKey(name: String): String =
+    s"${requireGoogleOAuthClientName(name)}ClientId"
+
+  def googleOAuthClientSecretKey(name: String): String =
+    s"${requireGoogleOAuthClientName(name)}ClientSecret"
+
+  def googleOAuthFullKey(key: String): String =
+    s"$googleOAuthNamespace:$key"
+
+  // Besom's requireString names the bare key and suggests `pulumi config set <key>`.
+  // fullKey is `googleOAuth:<name>ClientId` (or ClientSecret).
+  def googleOAuthMissingSecret(fullKey: String): String =
+    s"Missing required secret configuration '$fullKey'. Set it with `pulumi config set --secret $fullKey`."
+
+  private def requireGoogleOAuthClientName(name: String): String =
+    if name.isBlank then
+      throw IllegalArgumentException("Google OAuth client name is empty")
+    name
 
   private def jsonString(value: String): String =
     val sb = new StringBuilder("\"")

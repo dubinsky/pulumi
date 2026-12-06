@@ -4,7 +4,9 @@ import besom.{Context, Output}
 import besom.api.cloudflare.{ZeroTrustAccessIdentityProvider, ZeroTrustAccessIdentityProviderArgs}
 import besom.api.cloudflare.inputs.ZeroTrustAccessIdentityProviderConfigArgs
 
-// Account Google IdP. type google. client id and secret come from GoogleOAuthConfig.
+// Account Google IdP. type google. clientId and clientSecret are Outputs, usually
+// GoogleOAuthClient("cloudflareAccess").clientId and .clientSecret. That client is
+// shared by every Access app in the account.
 // redirectUrl is computed by Cloudflare (`https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`);
 // this resource does not set it. appsDomain stays unset, so a Gmail address can pass the
 // IdP and the application's email list is what limits who gets in.

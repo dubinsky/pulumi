@@ -15,11 +15,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   (`RemoteTunnel.token`, a secret Output) as cloudflared's `TunnelToken.Encode`.
   A stack exports it from `additionalExports`. Ingress sets `httpHostHeader` to the
   public hostname and ends in `http_status:404`.
-- feat: `GoogleOAuthConfig` reads Pulumi secret config `googleOAuth:accessClientId`,
-  `accessClientSecret`, `appClientId`, and `appClientSecret`. The outputs are secret.
-  A stack exports the origin app's pair from `additionalExports`. GCP has no resource
-  for an ordinary external OAuth web client with a custom redirect URI (`gcp.iap.Client`
-  is the shut-down IAP API; `gcp.iam.OauthClient` is workforce identity).
+- change: `GoogleOAuthClient(name)` reads required Pulumi secret config
+  `googleOAuth:<name>ClientId` and `googleOAuth:<name>ClientSecret`
+  (`GoogleOAuthClient("gramps").clientId`, `.clientSecret`). The name must be non-empty.
+  A missing key fails naming `googleOAuth:<name>ClientId`. `GoogleOAuthConfig` and the
+  fixed keys `accessClientId`, `accessClientSecret`, `appClientId`, and `appClientSecret`
+  are removed. One name per Google OAuth web client: `cloudflareAccess` is shared by
+  every Access app in the account; each origin app with its own Google sign-in uses its
+  own name. GCP has no resource for an ordinary external OAuth web client with a custom
+  redirect URI (`gcp.iap.Client` is the shut-down IAP API; `gcp.iam.OauthClient` is
+  workforce identity).
 - feat: `DnsZone.verifications` — extra apex TXT records (Google Search Console
   `google-site-verification=<token>`), quoted like SPF. Pulumi name
   `dnsRecord:<zone>-TXT-<apex>-<id>` does not collide with the SPF record. Default empty.
