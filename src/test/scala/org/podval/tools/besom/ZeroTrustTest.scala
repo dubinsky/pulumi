@@ -82,9 +82,22 @@ final class ZeroTrustTest extends AnyFunSuite:
     val short = intercept[IllegalArgumentException](Names.tunnelToken(accountId, tunnelUuid, "YQ=="))
     assert(short.getMessage == "tunnel secret was shorter than 32 bytes")
 
-  test("google oauth config keys"):
+  test("google oauth client keys"):
     assert(Names.googleOAuthNamespace == "googleOAuth")
-    assert(Names.googleOAuthAccessClientIdKey == "accessClientId")
-    assert(Names.googleOAuthAccessClientSecretKey == "accessClientSecret")
-    assert(Names.googleOAuthAppClientIdKey == "appClientId")
-    assert(Names.googleOAuthAppClientSecretKey == "appClientSecret")
+    assert(Names.googleOAuthClientIdKey("cloudflareAccess") == "cloudflareAccessClientId")
+    assert(Names.googleOAuthClientSecretKey("cloudflareAccess") == "cloudflareAccessClientSecret")
+    assert(Names.googleOAuthClientIdKey("gramps") == "grampsClientId")
+    assert(Names.googleOAuthClientSecretKey("gramps") == "grampsClientSecret")
+    assert(Names.googleOAuthFullKey(Names.googleOAuthClientIdKey("gramps")) == "googleOAuth:grampsClientId")
+    assert(Names.googleOAuthFullKey(Names.googleOAuthClientSecretKey("cloudflareAccess")) ==
+      "googleOAuth:cloudflareAccessClientSecret")
+    assert(Names.googleOAuthMissingSecret("googleOAuth:grampsClientId") ==
+      "Missing required secret configuration 'googleOAuth:grampsClientId'. " +
+        "Set it with `pulumi config set --secret googleOAuth:grampsClientId`.")
+    assert(Names.googleOAuthMissingSecret(Names.googleOAuthFullKey(Names.googleOAuthClientSecretKey("gramps"))) ==
+      "Missing required secret configuration 'googleOAuth:grampsClientSecret'. " +
+        "Set it with `pulumi config set --secret googleOAuth:grampsClientSecret`.")
+    val empty = intercept[IllegalArgumentException](Names.googleOAuthClientIdKey(""))
+    assert(empty.getMessage == "Google OAuth client name is empty")
+    val blank = intercept[IllegalArgumentException](Names.googleOAuthClientSecretKey("   "))
+    assert(blank.getMessage == "Google OAuth client name is empty")
