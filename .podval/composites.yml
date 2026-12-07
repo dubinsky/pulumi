@@ -1,0 +1,5 @@
+repo: dubinsky/pulumi
+self: Podval/pulumi
+includes:
+  - repo: dubinsky/podval-gradle
+    path: Podval/podval-gradle
