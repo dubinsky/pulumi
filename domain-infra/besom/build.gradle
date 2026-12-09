@@ -11,7 +11,7 @@ application.mainClass = 'tld.domain.infra.Main'
 
 dependencies {
   // The library's Besom jars are compileOnly. This project brings its own.
-  implementation 'org.podval.tools:org.podval.tools.pulumi:0.6.0'
+  implementation 'org.podval.tools:org.podval.tools.pulumi:0.7.0'
 
   implementation 'org.virtuslab:besom-core_3:0.5.2'
   implementation 'org.virtuslab:besom-gcp_3:9.0.0-core.0.5'

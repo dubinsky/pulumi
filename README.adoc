@@ -225,7 +225,7 @@ In `build.gradle`, we declare dependencies:
 - `org.virtuslab:besom-random_3:4.18.2-core.0.5` when the stack uses `RemoteTunnel`
 - this library, via `includeBuild` of this repository (`../..` from `domain-infra/besom`)
 
-The sample requests `org.podval.tools:org.podval.tools.pulumi:0.6.0` and that `includeBuild` substitutes this checkout.
+The sample requests `org.podval.tools:org.podval.tools.pulumi:0.7.0` and that `includeBuild` substitutes this checkout.
 The three stacks still write that Maven coordinate and substitute the checkout.
 
 Also, we need to add Pulumi project file link:domain-infra/besom/Pulumi.yaml[Pulumi.yaml] and stack file
@@ -244,8 +244,10 @@ That run uses the project directory, the directory that contains `Pulumi.yaml`, 
 Besom starts `gradlew run --console=plain` there, and Gradle's `run` task starts the application JVM with the same
 directory (`workingDir` defaults to the project directory, including when the Gradle daemon itself was started somewhere
 else).
-The grok-bot credentials JSON is the secret stack output `grokBotKey`. `pulumi preview` prints `[secret]`.
-The program does not write a file. On the machine that runs `pulumi up`:
+The grok-bot credentials JSON is the secret stack output `grokBotKey`.
+`pulumi preview` prints `[secret]`.
+The program does not write a file.
+On the machine that runs `pulumi up`:
 
 [source,shell]
 ----
@@ -254,8 +256,10 @@ $ chmod 600 ../Keys/grok-bot-podval-infra.json
 ----
 
 `~/OpenTorah/infra` writes `../Keys/grok-bot-opentorah-infra.json`, and `~/CognoMath/infra` writes
-`../Keys/grok-bot-cognomath-infra.json`. `Keys` is created by hand. The Grok Bot computer keeps
-reading that file. It does not produce the file.
+`../Keys/grok-bot-cognomath-infra.json`.
+`Keys` is created by hand.
+The Grok Bot computer keeps reading that file.
+It does not produce the file.
 
 The sample is that one Scala file, in link:domain-infra/besom/src[domain-infra/besom/src].
 
@@ -445,8 +449,8 @@ It would be nice - but not pressing - to use groups for this.
 
 Allegedly, there are pre-defined groups `postmaster` and `abuse` (at least when the domain is handled by Cloud
 Domains/DNS).
-Those groups are invisible as Workspace groups and in https://admin.google.com/ac/groups. They are visible to the Cloud
-Identity API - if the service account has Group Admin Role:
+Those groups are invisible as Workspace groups and in https://admin.google.com/ac/groups.
+They are visible to the Cloud Identity API - if the service account has Group Admin Role:
 [source,shell]
 $ gcloud identity groups search --customer=... \
   --labels="cloudidentity.googleapis.com/groups.discussion_forum"
@@ -491,34 +495,39 @@ To find out CloudFlare account id, copy it using the three dots menu in the Clou
 
 === Zero Trust homelab
 
-`Main.zeroTrust` is empty unless a stack overrides it. The building blocks are `RemoteTunnel`,
-`DnsZone.proxiedCname` (called by the tunnel), `SelfHostedAccess`, `GoogleAccessIdentityProvider`,
-and `GoogleOAuthClient`.
+`Main.zeroTrust` is empty unless a stack overrides it.
+The building blocks are `RemoteTunnel`, `DnsZone.proxiedCname` (called by the tunnel), `SelfHostedAccess`,
+`GoogleAccessIdentityProvider`, and `GoogleOAuthClient`.
 
-A remotely-managed tunnel (`configSrc` `cloudflare`) sends one public hostname to an origin
-HTTP service with `httpHostHeader` set to that hostname, then `http_status:404`. The orange-cloud
-CNAME target is `<tunnel uuid>.cfargotunnel.com`. The tunnel secret is 32 random bytes. The run
-token is standard base64 of `{"a": account, "s": secret, "t": uuid}`, the same encoding as
-cloudflared's `TunnelToken.Encode`. The program does not call Cloudflare's token endpoint and
-does not write the token to a file. `RemoteTunnel.token` is a secret Output. The stack exports
-it from `additionalExports`. `pulumi preview` prints `[secret]`. The value comes out only with:
+A remotely-managed tunnel (`configSrc` `cloudflare`) sends one public hostname to an origin HTTP service with
+`httpHostHeader` set to that hostname, then `http_status:404`.
+The orange-cloud CNAME target is `<tunnel uuid>.cfargotunnel.com`.
+The tunnel secret is 32 random bytes.
+The run token is standard base64 of `{"a": account, "s": secret, "t": uuid}`, the same encoding as cloudflared's
+`TunnelToken.Encode`.
+The program does not call Cloudflare's token endpoint and does not write the token to a file.
+`RemoteTunnel.token` is a secret Output.
+The stack exports it from `additionalExports`.
+`pulumi preview` prints `[secret]`.
+The value comes out only with:
 
 [source,shell]
 ----
 $ pulumi stack output --show-secrets cloudflaredGrampsToken > cloudflared-gramps.token
 ----
 
-`cloudflared tunnel run` with `TUNNEL_TOKEN_FILE` trims whitespace, so the newline from that
-redirect is fine. `chmod 600` the file.
+`cloudflared tunnel run` with `TUNNEL_TOKEN_FILE` trims whitespace, so the newline from that redirect is fine.
+`chmod 600` the file.
 
 The Access application is self-hosted, session `24h`, one identity provider, auto-redirect on.
 Its allow policy is an explicit email list (one include per address).
 
-Google OAuth web clients are not created in GCP. `gcp.iap.Client` is the IAP OAuth Admin API,
-shut down on 2026-03-19, and could not set a redirect URI. `gcp.iam.OauthClient` is a Workforce
-Identity Federation client, not an `accounts.google.com` client. The id and secret are Pulumi
-secret config, one name per web client. The Cloudflare Access client is shared by all Access
-apps in the account. Each origin app with its own Google sign-in gets its own name.
+Google OAuth web clients are not created in GCP.
+`gcp.iap.Client` is the IAP OAuth Admin API, shut down on 2026-03-19, and could not set a redirect URI.
+`gcp.iam.OauthClient` is a Workforce Identity Federation client, not an `accounts.google.com` client.
+The id and secret are Pulumi secret config, one name per web client.
+The Cloudflare Access client is shared by all Access apps in the account.
+Each origin app with its own Google sign-in gets its own name.
 
 [source,shell]
 ----
@@ -528,9 +537,9 @@ $ pulumi config set --secret googleOAuth:grampsClientId '...'
 $ pulumi config set --secret googleOAuth:grampsClientSecret '...'
 ----
 
-`GoogleOAuthClient("cloudflareAccess").clientId` and `.clientSecret` are the input of the
-Google identity provider. `GoogleOAuthClient("gramps")` is what a stack exports from
-`additionalExports`, the same way as the tunnel token. Nothing is written under `Keys`.
+`GoogleOAuthClient("cloudflareAccess").clientId` and `.clientSecret` are the input of the Google identity provider.
+`GoogleOAuthClient("gramps")` is what a stack exports from `additionalExports`, the same way as the tunnel token.
+Nothing is written under `Keys`.
 
 `pulumi up` needs these additional account token permissions (the zone permissions above stay):
 
@@ -538,13 +547,16 @@ Google identity provider. `GoogleOAuthClient("gramps")` is what a stack exports 
 - Account `Access: Apps and Policies` Edit
 - Account `Access: Organizations, Identity Providers, and Groups` Edit
 
-The provider also accepts `Cloudflare One Connectors` Edit or `Cloudflare One Connector: cloudflared`
-Edit in place of `Cloudflare Tunnel` Edit. One of those three is enough.
+The provider also accepts `Cloudflare One Connectors` Edit or `Cloudflare One Connector: cloudflared` Edit in place of
+`Cloudflare Tunnel` Edit.
+One of those three is enough.
 
-A read-only preview token uses the Read form of those three, plus Zone Read, DNS Read, Zone
-Settings Read, and Single Redirect Read. Preview does not read the tunnel token from Cloudflare,
-so Tunnel Edit is not required for `pulumi preview` or `preview --refresh`. This library does
-not change any token or any GCP service-account role. No GCP role is added for this.
+A read-only preview token uses the Read form of those three, plus Zone Read, DNS Read, Zone Settings Read, and Single
+Redirect Read.
+Preview does not read the tunnel token from Cloudflare, so Tunnel Edit is not required for `pulumi preview` or
+`preview --refresh`.
+This library does not change any token or any GCP service-account role.
+No GCP role is added for this.
 `terraform` and `grok-bot` keep the roles they already have.
 
 == References

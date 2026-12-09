@@ -5,29 +5,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.7.0] - 2026-12-08
 - change: `grokBotKey` is a secret stack output of the decoded grok-bot credentials JSON.
   The program no longer writes `Keys/grok-bot-$project.json`.
-- feat: remotely-managed Cloudflare Tunnel (`RemoteTunnel`), proxied tunnel CNAME
-  (`DnsZone.proxiedCname`), Access self-hosted application (`SelfHostedAccess`), and a
-  Google Access identity provider (`GoogleAccessIdentityProvider`). `Main.zeroTrust`
-  is where a stack builds them; the default is empty.
-  The tunnel secret is `random.RandomBytes` (32). The run token is built locally
-  (`RemoteTunnel.token`, a secret Output) as cloudflared's `TunnelToken.Encode`.
-  A stack exports it from `additionalExports`. Ingress sets `httpHostHeader` to the
-  public hostname and ends in `http_status:404`.
-- change: `GoogleOAuthClient(name)` reads required Pulumi secret config
-  `googleOAuth:<name>ClientId` and `googleOAuth:<name>ClientSecret`
-  (`GoogleOAuthClient("gramps").clientId`, `.clientSecret`). The name must be non-empty.
-  A missing key fails naming `googleOAuth:<name>ClientId`. `GoogleOAuthConfig` and the
-  fixed keys `accessClientId`, `accessClientSecret`, `appClientId`, and `appClientSecret`
-  are removed. One name per Google OAuth web client: `cloudflareAccess` is shared by
-  every Access app in the account; each origin app with its own Google sign-in uses its
-  own name. GCP has no resource for an ordinary external OAuth web client with a custom
-  redirect URI (`gcp.iap.Client` is the shut-down IAP API; `gcp.iam.OauthClient` is
-  workforce identity).
-- feat: `DnsZone.verifications` — extra apex TXT records (Google Search Console
-  `google-site-verification=<token>`), quoted like SPF. Pulumi name
-  `dnsRecord:<zone>-TXT-<apex>-<id>` does not collide with the SPF record. Default empty.
+- feat: remotely-managed Cloudflare Tunnel (`RemoteTunnel`), proxied tunnel CNAME (`DnsZone.proxiedCname`), Access
+  self-hosted application (`SelfHostedAccess`), and a Google Access identity provider (`GoogleAccessIdentityProvider`).
+  `Main.zeroTrust` is where a stack builds them; the default is empty.
+  The tunnel secret is `random.RandomBytes` (32).
+  The run token is built locally (`RemoteTunnel.token`, a secret Output) as cloudflared's `TunnelToken.Encode`.
+  A stack exports it from `additionalExports`.
+  Ingress sets `httpHostHeader` to the public hostname and ends in `http_status:404`.
+- change: `GoogleOAuthClient(name)` reads required Pulumi secret config `googleOAuth:<name>ClientId` and
+  `googleOAuth:<name>ClientSecret` (`GoogleOAuthClient("gramps").clientId`, `.clientSecret`).
+  The name must be non-empty.
+  A missing key fails naming `googleOAuth:<name>ClientId`.
+  `GoogleOAuthConfig` and the fixed keys `accessClientId`, `accessClientSecret`, `appClientId`, and `appClientSecret`
+  are removed.
+  One name per Google OAuth web client: `cloudflareAccess` is shared by every Access app in the account; each origin app
+  with its own Google sign-in uses its own name.
+  GCP has no resource for an ordinary external OAuth web client with a custom redirect URI (`gcp.iap.Client` is the
+  shut-down IAP API; `gcp.iam.OauthClient` is workforce identity).
+- feat: `DnsZone.verifications` — extra apex TXT records (Google Search Console `google-site-verification=<token>`),
+  quoted like SPF.
+  Pulumi name `dnsRecord:<zone>-TXT-<apex>-<id>` does not collide with the SPF record.
+  Default empty.
 - chore: Scala 3.10.1.
 - feat: `grok-bot` is a read-only service account for `pulumi preview` and `preview --refresh`.
   Organization roles default to `browser`, `iam.securityReviewer`, `iam.serviceAccountViewer`,
