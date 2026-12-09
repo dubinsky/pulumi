@@ -1,0 +1,62 @@
+name: Pulumi up
+on:
+  workflow_call:
+    secrets:
+      TERRAFORM_GOOGLE_CREDENTIALS:
+        required: true
+      CLOUDFLARE_API_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  up:
+    name: Up
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: pulumi-up-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - name: Check out composite
+        id: composites
+        uses: dubinsky/podval-gradle/.github/actions/composite-checkout@f2773d7c648fc432d98ac7c3baec6461c4de177c
+        with:
+          mode: pins
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install Pulumi CLI
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://get.pulumi.com/releases/sdk/pulumi-v3.278.0-linux-x64.tar.gz" -o /tmp/pulumi.tar.gz
+          echo "bc1b25c6ae82793ba1f0b890b2a6c0d380652694e42e8a2556736071eda9f583  /tmp/pulumi.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/pulumi.tar.gz -C "$HOME"
+          echo "$HOME/pulumi" >> "$GITHUB_PATH"
+          test "$("$HOME/pulumi/pulumi" version)" = "v3.278.0"
+
+      - name: Install Scala language plugin
+        run: pulumi plugin install language scala 0.5.2 --server github://api.github.com/VirtusLab/besom
+
+      - name: pulumi up
+        working-directory: ${{ steps.composites.outputs.working-directory }}
+        env:
+          GOOGLE_CREDENTIALS: ${{ secrets.TERRAFORM_GOOGLE_CREDENTIALS }}
+          GOOGLE_CLOUD_KEYFILE_JSON: ${{ secrets.TERRAFORM_GOOGLE_CREDENTIALS }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Actions drops an empty env value, and an unset passphrase makes the CLI prompt.
+          export PULUMI_CONFIG_PASSPHRASE=
+          name=$(awk '/^name: / { print $2; exit }' Pulumi.yaml)
+          test -n "$name"
+          pulumi stack select "organization/${name}/dev"
+          pulumi up --yes
