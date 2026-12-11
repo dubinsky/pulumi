@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- chore: dependency updates
+
 ## [0.7.0] - 2026-12-08
 - change: `grokBotKey` is a secret stack output of the decoded grok-bot credentials JSON.
   The program no longer writes `Keys/grok-bot-$project.json`.
