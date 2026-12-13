@@ -44,7 +44,18 @@ jobs:
           test "$("$HOME/pulumi/pulumi" version)" = "v3.278.0"
 
       - name: Install Scala language plugin
-        run: pulumi plugin install language scala 0.5.2 --server github://api.github.com/VirtusLab/besom
+        run: |
+          set -euo pipefail
+          tarball=/tmp/pulumi-language-scala-v0.5.2-linux-amd64.tar.gz
+          curl -fsSL \
+            "https://github.com/VirtusLab/besom/releases/download/v0.5.2/pulumi-language-scala-v0.5.2-linux-amd64.tar.gz" \
+            -o "$tarball"
+          echo "8c8c8ba27cec2a60872fccd1d953a8d5fc55f19391b761b45e20596a3642b4d6  ${tarball}" | sha256sum -c -
+          pulumi plugin install language scala 0.5.2 --file "$tarball"
+          test -x "${HOME}/.pulumi/plugins/language-scala-v0.5.2/pulumi-language-scala"
+          pulumi plugin ls --color never \
+            | tee /dev/stderr \
+            | awk '$1 == "scala" && $2 == "language" && $3 == "0.5.2" { found = 1 } END { exit !found }'
 
       - name: pulumi up
         working-directory: ${{ steps.composites.outputs.working-directory }}
