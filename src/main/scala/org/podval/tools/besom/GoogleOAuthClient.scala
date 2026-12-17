@@ -25,8 +25,9 @@ import besom.{Config, Context, NonEmptyString, Output}
 // unless --secret was used; the flag is required.
 //
 // Besom's requireString error names the bare key and suggests `pulumi config set <key>`,
-// which writes the project namespace, not googleOAuth. The failure is replaced so the
-// message names `googleOAuth:<name>ClientId`.
+// which writes the project namespace, not googleOAuth. A missing key is ConfigError
+// whose message starts with "Missing required configuration variable". That failure is
+// replaced so the message names `googleOAuth:<name>ClientId`. Any other failure propagates.
 //
 // Pass clientId and clientSecret to GoogleAccessIdentityProvider, or export them
 // (additionalExports). Nothing is written to a file. The name must be non-empty;
@@ -49,7 +50,12 @@ final class GoogleOAuthClient(name: String)(using Context):
     )
     config
       .requireString(nes)
-      .recoverWith { (_: Throwable) =>
-        Output.fail(IllegalArgumentException(Names.googleOAuthMissingSecret(fullKey)))
+      .recoverWith {
+        case error: besom.internal.ConfigError
+          if error.getMessage != null &&
+            error.getMessage.startsWith("Missing required configuration variable") =>
+          Output.fail(IllegalArgumentException(Names.googleOAuthMissingSecret(fullKey)))
+        case other =>
+          Output.fail(other)
       }
       .flatMap(value => Output.secret(value))

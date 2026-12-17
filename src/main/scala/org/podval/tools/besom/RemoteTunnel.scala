@@ -7,11 +7,11 @@ import besom.api.cloudflare.inputs.{ZeroTrustTunnelCloudflaredConfigConfigArgs,
   ZeroTrustTunnelCloudflaredConfigConfigIngressArgs, ZeroTrustTunnelCloudflaredConfigConfigIngressOriginRequestArgs}
 import besom.api.random.{RandomBytes, RandomBytesArgs}
 
-// besom-random_3:4.18.2-core.0.5. The "4.18.2" literal stays inline. Besom rejects a val
+// besom-random. PluginVersions.random is an inline val. Besom rejects a runtime val
 // in CustomResourceOptions. Same pin as the other providers.
 def randomResourceOptions: CustomResourceOptions =
   CustomResourceOptions(
-    version = "4.18.2"
+    version = PluginVersions.random
   )
 
 // Remotely-managed tunnel. configSrc is cloudflare, so ingress is stored at Cloudflare
@@ -81,7 +81,7 @@ final class RemoteTunnel(
       }
     }.flatMap(value => Output.secret(value))
 
-  override def resources: Seq[Output[?]] = Seq(secretBytes, tunnel, config, cname, token)
+  override lazy val resources: Seq[Output[?]] = Seq(secretBytes, tunnel, config, cname, token)
 
   private def ingressArgs(
     rule: Names.TunnelIngressRule

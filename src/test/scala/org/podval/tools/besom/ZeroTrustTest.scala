@@ -3,8 +3,8 @@ package org.podval.tools.besom
 import org.scalatest.funsuite.AnyFunSuite
 
 final class ZeroTrustTest extends AnyFunSuite:
-  private val tunnelUuid = "f70ff985-a4ef-4643-bbbc-4a0ed4fc8415"
-  private val accountId = "b0a1107151bff605a741c02792bd405d"
+  private val tunnelUuid = "11111111-2222-4333-8444-555555555555"
+  private val accountId = "0123456789abcdef0123456789abcdef"
 
   test("tunnel cname uses the uuid, including when the provider id has a prefix"):
     assert(Names.cloudflareUuid(tunnelUuid) == tunnelUuid)
@@ -18,20 +18,20 @@ final class ZeroTrustTest extends AnyFunSuite:
     assert(empty.getMessage == "Cloudflare resource id had no uuid: accounts/")
 
   test("ingress keeps the public Host and ends in a 404 catch-all"):
-    assert(Names.remoteTunnelIngress("gramps.podval.org", "http://127.0.0.1:5000") == Seq(
+    assert(Names.remoteTunnelIngress("app.example.test", "http://127.0.0.1:5000") == Seq(
       Names.TunnelIngressRule(
-        Some("gramps.podval.org"),
+        Some("app.example.test"),
         "http://127.0.0.1:5000",
-        Some("gramps.podval.org")
+        Some("app.example.test")
       ),
       Names.TunnelIngressRule(None, "http_status:404", None)
     ))
     assert(Names.tunnelCatchAllService == "http_status:404")
-    assert(Names.dnsLabel("gramps.podval.org", "podval.org") == "gramps")
-    assert(Names.dnsLabel("podval.org", "podval.org") == "@")
-    val outside = intercept[IllegalArgumentException](Names.dnsLabel("gramps.example.org", "podval.org"))
-    assert(outside.getMessage == "gramps.example.org is not in zone podval.org")
-    assert(Names.dnsRecordPulumiName("podval.org", "CNAME", "gramps") == "dnsRecord:podval.org-CNAME-gramps")
+    assert(Names.dnsLabel("app.example.test", "example.test") == "app")
+    assert(Names.dnsLabel("example.test", "example.test") == "@")
+    val outside = intercept[IllegalArgumentException](Names.dnsLabel("app.other.test", "example.test"))
+    assert(outside.getMessage == "app.other.test is not in zone example.test")
+    assert(Names.dnsRecordPulumiName("example.test", "CNAME", "app") == "dnsRecord:example.test-CNAME-app")
 
   test("tunnel and access logical names"):
     assert(Names.tunnelPulumiName("gramps") == "tunnel:gramps")
@@ -50,22 +50,22 @@ final class ZeroTrustTest extends AnyFunSuite:
     assert(Names.accessAutoRedirectToIdentity == true)
     assert(Names.accessPublicDestinationType == "public")
     assert(Names.googleIdentityProviderType == "google")
-    assert(Names.cloudflareAccessCallback("podvalorg.cloudflareaccess.com") ==
-      "https://podvalorg.cloudflareaccess.com/cdn-cgi/access/callback")
-    assert(Names.requireAllowedEmails(Seq("dub@podval.org")) == Seq("dub@podval.org"))
-    assert(Names.requireAllowedEmails(Seq("dub@podval.org", "nina@podval.org")) ==
-      Seq("dub@podval.org", "nina@podval.org"))
+    assert(Names.cloudflareAccessCallback("team.example.test") ==
+      "https://team.example.test/cdn-cgi/access/callback")
+    assert(Names.requireAllowedEmails(Seq("ada@example.test")) == Seq("ada@example.test"))
+    assert(Names.requireAllowedEmails(Seq("ada@example.test", "ada.lovelace@example.test")) ==
+      Seq("ada@example.test", "ada.lovelace@example.test"))
     val empty = intercept[IllegalArgumentException](Names.requireAllowedEmails(Seq.empty))
     assert(empty.getMessage == "allowed email list is empty")
-    val bad = intercept[IllegalArgumentException](Names.requireAllowedEmails(Seq("dub")))
-    assert(bad.getMessage == "allowed email is not an address: dub")
+    val bad = intercept[IllegalArgumentException](Names.requireAllowedEmails(Seq("ada")))
+    assert(bad.getMessage == "allowed email is not an address: ada")
 
   test("tunnel token matches cloudflared TunnelToken.Encode"):
     // 32 bytes of 0x01. Go json.Marshal of TunnelSecret []byte, field order a, s, t,
     // then base64.StdEncoding. Checked against `go run` of that struct.
     val secret = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
     val expected =
-      "eyJhIjoiYjBhMTEwNzE1MWJmZjYwNWE3NDFjMDI3OTJiZDQwNWQiLCJzIjoiQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRT0iLCJ0IjoiZjcwZmY5ODUtYTRlZi00NjQzLWJiYmMtNGEwZWQ0ZmM4NDE1In0="
+      "eyJhIjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYiLCJzIjoiQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRT0iLCJ0IjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1In0="
     assert(Names.tunnelToken(accountId, tunnelUuid, secret) == expected)
     assert(Names.tunnelToken(accountId, s"$accountId/$tunnelUuid", secret) == expected)
     val decoded = new String(

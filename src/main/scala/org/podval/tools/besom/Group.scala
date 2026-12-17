@@ -11,16 +11,18 @@ final class Group(
   description: String,
   owners: Seq[User],
   members: Seq[User],
-  organizationRoles: Seq[String]
+  organizationRoles: Seq[String],
+  managers: Seq[User] = Seq.empty
 )(using ctx: Context, gcp: Gcp) extends WithResources:
   // pulumi import "gcp:cloudidentity/group:Group" "group:<group email>" "groups/<group id #>"
   // Note: for members - "memberships", unlike Terraform ids where "members" is used!
   // pulumi import "gcp:cloudidentity/groupMembership:GroupMembership" "group:<group email>/user:<email>" "groups/<group id #>/memberships/<user id #>"
-  override def resources: Seq[Output[?]] =
-    val groupEmail: String = Names.groupEmailAddress(name, gcp.domain)
-    // Direct call, so the group registers when WithResources runs, after DnsZone.zone
-    // registered during dnsZones(). A class-body GroupGCP would register every group earlier.
-    val group: Output[GroupGCP] = GroupGCP(
+  // Direct call, so the group registers when WithResources runs, after DnsZone.zone
+  // registered during dnsZones(). A class-body GroupGCP would register every group earlier.
+  // Reading `group` forces the same lazy val.
+  lazy val group: Output[GroupGCP] =
+    val groupEmail: String = Names.mailbox(name, gcp.domain)
+    GroupGCP(
       Names.groupPulumiName(groupEmail),
       GroupArgs(
         displayName = displayName,
@@ -33,13 +35,21 @@ final class Group(
       gcpResourceOptions(Names.ignoreInitialGroupConfig)
     )
 
+  override lazy val resources: Seq[Output[?]] =
+    val people = User.groupPeople(owners, managers, members)
     Seq(group) ++ WithResources(Seq(
       OrganizationIam(group, organizationRoles)
     )) ++
-    (for user <- owners  yield membership(group, user, List(groupRole("MEMBER"), groupRole("OWNER")))) ++
-    (for user <- members yield membership(group, user, List(groupRole("MEMBER"))))
+    people.map { (user, owner, manager) =>
+      membership(group, user, membershipRoles(owner, manager))
+    }
 
   private val groupLabels: Map[String, String] = Map("cloudidentity.googleapis.com/groups.discussion_forum" -> "")
+
+  private def membershipRoles(owner: Boolean, manager: Boolean): List[GroupMembershipRoleArgs] =
+    List(groupRole("MEMBER")) ++
+      (if owner then List(groupRole("OWNER")) else Nil) ++
+      (if manager then List(groupRole("MANAGER")) else Nil)
 
   private def membership(
     group: Output[GroupGCP],

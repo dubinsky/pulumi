@@ -51,6 +51,11 @@ class DnsZone(
   verifications: Seq[String] = Seq.empty
 )(using ctx: Context, cloudFlare: CloudFlare) extends WithResources:
 
+  // Before Zone(), so a bad name does not register the zone and then fail.
+  Names.rejectDuplicateCnames(domain, cnames)
+  Names.rejectDuplicateVerifications(domain, verifications)
+  private val cnameClaims = Names.CnameClaims(domain, cnames.map(_._1))
+
   // pulumi import cloudflare:index/zone:Zone zone:<zone name> <zone id>
   private val zone: Output[Zone] = Zone(
     name = Names.zonePulumiName(domain),
@@ -70,7 +75,7 @@ class DnsZone(
   // method returns. They are not the same constraint. zone is only in the returned Seq:
   // Zone(...) already ran in the class body, during dnsZones(). Building along returnedOrder
   // would register the children at the wrong time.
-  final override def resources: Seq[Output[?]] =
+  final override lazy val resources: Seq[Output[?]] = {
     // Alias, then www == GOOGLEHOSTED. Records, the host redirect, and Always Use HTTPS share this value.
     // It registers nothing, so it is not a step in registrationOrder.
     val mode: ApexMode = Names.apexMode(alias, www)
@@ -101,11 +106,10 @@ class DnsZone(
           record(spec)
 
       case ZoneStep.AlwaysHttps =>
-        Names.httpsSetting(proxied, alwaysUseHttps, mode) match
-          case Some(value) =>
-            Seq(zoneSetting(Names.alwaysUseHttpsSettingId, value))
-          case None =>
-            Seq.empty
+        Seq(zoneSetting(
+          Names.alwaysUseHttpsSettingId,
+          Names.httpsSetting(proxied, alwaysUseHttps, mode)
+        ))
 
       case ZoneStep.MinTls =>
         Seq(zoneSetting(Names.minTlsSettingId, Names.minTlsValue))
@@ -151,6 +155,24 @@ class DnsZone(
       case ZoneStep.Zone => Seq(zone)
       case step => constructed(step)
     }.flatten
+  }
+
+  private def redirectRule(
+    description: String,
+    expression: String,
+    targetUrl: RulesetRuleActionParametersFromValueTargetUrlArgs
+  ): RulesetRuleArgs = RulesetRuleArgs(
+    action = "redirect",
+    description = description,
+    expression = expression,
+    actionParameters = RulesetRuleActionParametersArgs(
+      fromValue = RulesetRuleActionParametersFromValueArgs(
+        preserveQueryString = Names.redirectPreserveQueryString,
+        statusCode = Names.redirectStatusCode,
+        targetUrl = targetUrl
+      )
+    )
+  )
 
   private def redirectRuleset(rules: Seq[RulesetRuleArgs], description: String): Output[Ruleset] = Ruleset(
     name = Names.rulesetPulumiName(domain),
@@ -167,35 +189,21 @@ class DnsZone(
     cloudflareResourceOptions(Names.ignoreRulesetName)
   )
 
-  private def pathRedirectRule(redirect: DnsZone.PathRedirect): RulesetRuleArgs = RulesetRuleArgs(
-    action = "redirect",
-    description = Names.pathRuleDescription(redirect.path, redirect.to),
-    expression = Names.pathMatchExpression(redirect.path),
-    actionParameters = RulesetRuleActionParametersArgs(
-      fromValue = RulesetRuleActionParametersFromValueArgs(
-        preserveQueryString = Names.redirectPreserveQueryString,
-        statusCode = Names.redirectStatusCode,
-        targetUrl = RulesetRuleActionParametersFromValueTargetUrlArgs(
-          value = Names.pathRedirectTargetValue(redirect.to)
-        )
-      )
+  private def pathRedirectRule(redirect: DnsZone.PathRedirect): RulesetRuleArgs =
+    redirectRule(
+      Names.pathRuleDescription(redirect.path, redirect.to),
+      Names.pathMatchExpression(redirect.path),
+      RulesetRuleActionParametersFromValueTargetUrlArgs(value = redirect.to)
     )
-  )
 
-  private def redirectRule(hosts: Seq[String], to: String): RulesetRuleArgs = RulesetRuleArgs(
-    action = "redirect",
-    description = Names.hostRuleDescription(hosts, to),
-    expression = Names.hostMatchExpression(hosts),
-    actionParameters = RulesetRuleActionParametersArgs(
-      fromValue = RulesetRuleActionParametersFromValueArgs(
-        preserveQueryString = Names.redirectPreserveQueryString,
-        statusCode = Names.redirectStatusCode,
-        targetUrl = RulesetRuleActionParametersFromValueTargetUrlArgs(
-          expression = Names.hostRedirectTargetExpression(to)
-        )
+  private def redirectRule(hosts: Seq[String], to: String): RulesetRuleArgs =
+    redirectRule(
+      Names.hostRuleDescription(hosts, to),
+      Names.hostMatchExpression(hosts),
+      RulesetRuleActionParametersFromValueTargetUrlArgs(
+        expression = Names.hostRedirectTargetExpression(to)
       )
     )
-  )
 
   private def zoneSetting(settingId: String, value: String): Output[ZoneSetting] =
     ZoneSetting(
@@ -226,6 +234,7 @@ class DnsZone(
     * TTL is Cloudflare automatic. The caller includes this Output in its resources.
     */
   def proxiedCname(host: String, target: Output[String]): Output[DnsRecord] =
+    cnameClaims.claim(host)
     DnsRecord(
       name = Names.dnsRecordPulumiName(domain, "CNAME", host),
       args = DnsRecordArgs(

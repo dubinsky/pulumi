@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- change: `DnsZone` rejects duplicate CNAME labels, a CNAME on `@` or `www`, a `proxiedCname` on a taken label, and two verifications with the same id, before the zone resource is registered.
+- change: Always Use HTTPS is always set, `on` or `off`. An ordinary zone that is not proxied and did not set `alwaysUseHttps` is `off`.
+- change: `User` is a case class. A person in both `owners` and `members` is one membership. `Group.managers` defaults to empty (`MEMBER` and `MANAGER`). `Group.group` is the group resource.
+- change: `GoogleOAuthClient` replaces only a missing-key `ConfigError`. Other config failures propagate.
+- change: `gcp:project` must equal the program's infra project id.
+- change: the sample drops the retired Sonatype snapshots repository and `mavenLocal()`. The Terraform sample and `README-terraform.adoc` are removed.
+- chore: CI `push` runs on `master` only, so a pull-request branch is not built twice.
 - Apply plugin id `org.podval.tools.scala` 2.5.0.
 - Pin org.podval.tools.scalajs 2.5.0.
 - chore: dependency updates

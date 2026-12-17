@@ -6,7 +6,6 @@ private[besom] object Names:
   val googleHostedCname: String = "ghs.googlehosted.com"
   val bucketCname: String = "c.storage.googleapis.com"
 
-  def spfDnsName(domain: String): String = domain
   val mxDnsName: String = "@"
   val caaDnsName: String = "@"
   val dkimDnsName: String = "google._domainkey"
@@ -57,8 +56,6 @@ private[besom] object Names:
 
   def pathMatchExpression(path: String): String =
     s"""(http.request.uri.path eq "$path")"""
-
-  def pathRedirectTargetValue(to: String): String = to
 
   def hostRuleDescription(hosts: Seq[String], to: String): String =
     s"${hosts.mkString(", ")} -> $to"
@@ -117,13 +114,15 @@ private[besom] object Names:
       case ApexMode.GoogleOrigin => Some(HostRedirect(Seq(domain), s"www.$domain"))
       case ApexMode.Ordinary => None
 
-  // alias || (www == ghs.googlehosted.com) is mode != Ordinary. "on" unless the zone is ordinary and only proxied.
-  def httpsSetting(proxied: Boolean, alwaysUseHttps: Boolean, mode: ApexMode): Option[String] =
-    val shaped: Boolean = mode != ApexMode.Ordinary
-    if proxied || alwaysUseHttps || shaped then
-      Some(if alwaysUseHttps || shaped then "on" else "off")
-    else
-      None
+  // Alias and Google origin are "on". An ordinary zone is "on" only when alwaysUseHttps is set.
+  // Ordinary without that flag is "off", proxied or not. Omitting the setting left a previous "on" in place.
+  // `proxied` stays in the signature so callers still pass it. It does not choose the value.
+  def httpsSetting(
+    @scala.annotation.unused proxied: Boolean,
+    alwaysUseHttps: Boolean,
+    mode: ApexMode
+  ): String =
+    if alwaysUseHttps || mode != ApexMode.Ordinary then "on" else "off"
 
   // When the direct Resource(...) calls inside DnsZone.resources register.
   // Zone is not here. It registered when the DnsZone was constructed, during dnsZones().
@@ -185,11 +184,11 @@ private[besom] object Names:
   ): Seq[RecordSpec] =
     val mail: Seq[RecordSpec] = dkim.fold(
       Seq(
-        RecordSpec("TXT", spfDnsName(domain), spfRefuse, proxied = false, replaceCname = false),
+        RecordSpec("TXT", domain, spfRefuse, proxied = false, replaceCname = false),
         RecordSpec("TXT", dmarcDnsName, dmarcReject, proxied = false, replaceCname = false)
       )
     )(content => Seq(
-      RecordSpec("TXT", spfDnsName(domain), spfGoogle, proxied = false, replaceCname = false),
+      RecordSpec("TXT", domain, spfGoogle, proxied = false, replaceCname = false),
       RecordSpec("TXT", dkimDnsName, content, proxied = false, replaceCname = false),
       RecordSpec("MX", mxDnsName, mxTarget, proxied = false, replaceCname = false, priority = Some(1)),
       RecordSpec("TXT", dmarcDnsName, dmarcNone, proxied = false, replaceCname = false)
@@ -200,7 +199,7 @@ private[besom] object Names:
   private def verificationRecord(domain: String, value: String): RecordSpec =
     RecordSpec(
       "TXT",
-      spfDnsName(domain),
+      domain,
       quoteTxt(value),
       proxied = false,
       replaceCname = false,
@@ -270,20 +269,59 @@ private[besom] object Names:
   def serviceAgentMember(projectNumber: String, service: String): String =
     s"serviceAccount:${serviceAgentEmail(projectNumber, service)}"
 
-  def serviceAgentResourceName(projectNumber: String, service: String): String =
-    serviceAgentMember(projectNumber, service)
-
-  def groupEmailAddress(name: String, domain: String): String = s"$name@$domain"
+  def mailbox(localPart: String, domain: String): String = s"$localPart@$domain"
 
   inline def groupPulumiName(groupEmail: String): String = s"group:$groupEmail"
 
   inline def groupMembershipName(groupEmail: String, userResourceName: String): String =
     s"group:$groupEmail/$userResourceName"
 
-  def userEmail(localPart: String, domain: String): String = s"$localPart@$domain"
-
   def userResourceName(localPart: String, domain: String): String =
-    s"user:${userEmail(localPart, domain)}"
+    s"user:${mailbox(localPart, domain)}"
+
+  // gcp:project and the program's infra project id are the same string. The key name uses the
+  // program argument, outside any flatMap. This check fails the run when the config disagrees.
+  def requireInfraProjectId(configured: String, infraProjectId: String): String =
+    if configured != infraProjectId then
+      throw IllegalArgumentException(
+        s"gcp:project is '$configured' but this program's infra project id is '$infraProjectId'"
+      )
+    infraProjectId
+
+  // @ and www are the apex records. An extra CNAME on either label shares their Pulumi name,
+  // or the replaceCname alias of an A record. Duplicate labels share one Pulumi name.
+  // Verification ids are the 8-hex suffix. The same id is the same TXT resource.
+  def rejectDuplicateCnames(domain: String, cnames: Seq[(String, String)]): Unit =
+    val labels = cnames.map(_._1)
+    val duplicated = labels.diff(labels.distinct).distinct
+    if duplicated.nonEmpty then
+      throw IllegalArgumentException(
+        s"duplicate CNAME label ${duplicated.mkString(", ")} in zone $domain"
+      )
+    val reserved = labels.distinct.filter(label => label == "@" || label == "www")
+    if reserved.nonEmpty then
+      throw IllegalArgumentException(
+        s"CNAME label ${reserved.mkString(", ")} is already used by the apex records in zone $domain"
+      )
+
+  def rejectDuplicateVerifications(domain: String, verifications: Seq[String]): Unit =
+    val ids = verifications.map(verificationId)
+    val duplicated = ids.diff(ids.distinct).distinct
+    if duplicated.nonEmpty then
+      throw IllegalArgumentException(
+        s"duplicate verification id ${duplicated.mkString(", ")} in zone $domain"
+      )
+
+  // Taken labels start as @, www, and the extra CNAMEs. proxiedCname claims the next host.
+  // A second claim of the same label is the same Pulumi name.
+  final class CnameClaims(domain: String, extra: Seq[String]):
+    private var taken: Set[String] = Set("@", "www") ++ extra
+    def claim(host: String): Unit =
+      if taken.contains(host) then
+        throw IllegalArgumentException(
+          s"proxied CNAME label $host is already used in zone $domain"
+        )
+      taken = taken + host
 
   // Remotely-managed cloudflared. configSrc cloudflare: ingress lives in Cloudflare.
   // tunnelSecret is 32 random bytes, standard base64, generated here and sent on create.

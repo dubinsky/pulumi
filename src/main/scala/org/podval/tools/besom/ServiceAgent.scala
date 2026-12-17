@@ -7,4 +7,4 @@ package org.podval.tools.besom
 // Pass the role unprefixed (storage.objectViewer). ProjectIam prepends roles/.
 final case class ServiceAgent(projectNumber: String, service: String):
   def member: String = Names.serviceAgentMember(projectNumber, service)
-  def resourceName: String = Names.serviceAgentResourceName(projectNumber, service)
+  def resourceName: String = member

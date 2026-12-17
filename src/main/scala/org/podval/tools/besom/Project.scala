@@ -24,7 +24,7 @@ final class Project(
     autoCreateNetwork = autoCreateNetwork
   ), gcpResourceOptions())
 
-  override def resources: Seq[Output[?]] =
+  override lazy val resources: Seq[Output[?]] = {
     // pulumi import "gcp:projects/service:Service" "project:<project id>/service:<service>" "<project id>/<service>.googleapis.com"
     val serviceResources: Seq[Output[Service]] =
       for service <- services yield
@@ -38,3 +38,4 @@ final class Project(
 
     Seq(project) ++
     serviceResources
+  }

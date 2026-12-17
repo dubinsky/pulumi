@@ -4,32 +4,29 @@ import org.scalatest.funsuite.AnyFunSuite
 
 final class LogicalNamesTest extends AnyFunSuite:
   test("SPF, MX, CAA, DKIM, and DMARC names"):
-    assert(Names.spfDnsName("podval.org") == "podval.org")
-    assert(Names.spfDnsName("opentorah.org") == "opentorah.org")
-    assert(Names.spfDnsName("cognomath.org") == "cognomath.org")
     assert(Names.mxDnsName == "@")
     assert(Names.caaDnsName == "@")
     assert(Names.dkimDnsName == "google._domainkey")
     assert(Names.dmarcDnsName == "_dmarc")
-    assert(Names.dnsRecordPulumiName("podval.org", "TXT", "podval.org") == "dnsRecord:podval.org-TXT-podval.org")
-    assert(Names.dnsRecordPulumiName("podval.org", "TXT", "google._domainkey") == "dnsRecord:podval.org-TXT-google._domainkey")
-    assert(Names.dnsRecordPulumiName("podval.org", "MX", "@") == "dnsRecord:podval.org-MX-@")
-    assert(Names.dnsRecordPulumiName("podval.org", "TXT", "_dmarc") == "dnsRecord:podval.org-TXT-_dmarc")
-    assert(Names.caaPulumiName("podval.org", "issue", "pki.goog") == "dnsRecord:podval.org-CAA-issue-pki.goog")
-    assert(Names.caaPulumiName("podval.org", "issue", "letsencrypt.org") == "dnsRecord:podval.org-CAA-issue-letsencrypt.org")
-    assert(Names.caaPulumiName("podval.org", "issuewild", "pki.goog") == "dnsRecord:podval.org-CAA-issuewild-pki.goog")
-    assert(Names.caaPulumiName("podval.org", "issuewild", "letsencrypt.org") == "dnsRecord:podval.org-CAA-issuewild-letsencrypt.org")
+    assert(Names.dnsRecordPulumiName("example.test", "TXT", "example.test") == "dnsRecord:example.test-TXT-example.test")
+    assert(Names.dnsRecordPulumiName("example.test", "TXT", "google._domainkey") == "dnsRecord:example.test-TXT-google._domainkey")
+    assert(Names.dnsRecordPulumiName("example.test", "MX", "@") == "dnsRecord:example.test-MX-@")
+    assert(Names.dnsRecordPulumiName("example.test", "TXT", "_dmarc") == "dnsRecord:example.test-TXT-_dmarc")
+    assert(Names.caaPulumiName("example.test", "issue", "pki.goog") == "dnsRecord:example.test-CAA-issue-pki.goog")
+    assert(Names.caaPulumiName("example.test", "issue", "letsencrypt.org") == "dnsRecord:example.test-CAA-issue-letsencrypt.org")
+    assert(Names.caaPulumiName("example.test", "issuewild", "pki.goog") == "dnsRecord:example.test-CAA-issuewild-pki.goog")
+    assert(Names.caaPulumiName("example.test", "issuewild", "letsencrypt.org") == "dnsRecord:example.test-CAA-issuewild-letsencrypt.org")
 
   test("zone, zone setting, and DNSSEC logical names"):
-    assert(Names.zonePulumiName("podval.org") == "zone:podval.org")
-    assert(Names.zonePulumiName("alter-rebbe.org") == "zone:alter-rebbe.org")
-    assert(Names.zoneSettingPulumiName("podval.org", "always_use_https") == "zoneSetting:podval.org:always_use_https")
-    assert(Names.zoneSettingPulumiName("podval.org", "min_tls_version") == "zoneSetting:podval.org:min_tls_version")
-    assert(Names.zoneDnssecPulumiName("cognomath.org") == "zoneDnssec:cognomath.org")
+    assert(Names.zonePulumiName("example.test") == "zone:example.test")
+    assert(Names.zonePulumiName("archive.test") == "zone:archive.test")
+    assert(Names.zoneSettingPulumiName("example.test", "always_use_https") == "zoneSetting:example.test:always_use_https")
+    assert(Names.zoneSettingPulumiName("example.test", "min_tls_version") == "zoneSetting:example.test:min_tls_version")
+    assert(Names.zoneDnssecPulumiName("sample.test") == "zoneDnssec:sample.test")
 
   test("ruleset logical name and args"):
-    assert(Names.rulesetPulumiName("podval.dev") == "ruleset:podval.dev")
-    assert(Names.rulesetPulumiName("cognomath.org") == "ruleset:cognomath.org")
+    assert(Names.rulesetPulumiName("alias.test") == "ruleset:alias.test")
+    assert(Names.rulesetPulumiName("sample.test") == "ruleset:sample.test")
     assert(Names.rulesetEntrypointName == "default")
     assert(Names.rulesetPhase == "http_request_dynamic_redirect")
     assert(Names.rulesetKind == "zone")
@@ -40,64 +37,62 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.ignoreRulesetName == "name")
 
   test("host redirect expression, target, status, and query flag"):
-    assert(Names.hostMatchExpression(Seq("podval.dev", "www.podval.dev")) ==
-      """(http.host eq "podval.dev") or (http.host eq "www.podval.dev")""")
-    assert(Names.hostMatchExpression(Seq("cognomath.org")) == """(http.host eq "cognomath.org")""")
-    assert(Names.hostRedirectTargetExpression("www.podval.org") ==
-      """concat("https://www.podval.org", http.request.uri.path)""")
+    assert(Names.hostMatchExpression(Seq("alias.test", "www.alias.test")) ==
+      """(http.host eq "alias.test") or (http.host eq "www.alias.test")""")
+    assert(Names.hostMatchExpression(Seq("sample.test")) == """(http.host eq "sample.test")""")
+    assert(Names.hostRedirectTargetExpression("www.example.test") ==
+      """concat("https://www.example.test", http.request.uri.path)""")
     assert(Names.redirectStatusCode == 301)
     assert(Names.redirectPreserveQueryString == true)
 
   test("path redirect expression uses targetUrl value"):
     assert(Names.pathMatchExpression("/book.pdf") == """(http.request.uri.path eq "/book.pdf")""")
-    assert(Names.pathRedirectTargetValue("https://www.chumashquestions.org/book/book.pdf") ==
-      "https://www.chumashquestions.org/book/book.pdf")
-    assert(Names.pathRuleDescription("/book.pdf", "https://www.chumashquestions.org/book/book.pdf") ==
-      "/book.pdf -> https://www.chumashquestions.org/book/book.pdf")
+    assert(Names.pathRuleDescription("/book.pdf", "https://www.books.test/book/book.pdf") ==
+      "/book.pdf -> https://www.books.test/book/book.pdf")
     assert(Names.redirectStatusCode == 301)
     assert(Names.redirectPreserveQueryString == true)
 
-  test("alias podval.dev rule description and ruleset description"):
-    val domain = "podval.dev"
-    val to = "www.podval.org"
-    val hosts = Seq("podval.dev", "www.podval.dev")
+  test("alias alias.test rule description and ruleset description"):
+    val domain = "alias.test"
+    val to = "www.example.test"
+    val hosts = Seq("alias.test", "www.alias.test")
     val mode = Names.apexMode(alias = true, www = to)
     assert(mode == ApexMode.Alias)
     assert(Names.hostRedirectFor(domain, to, mode) ==
       Some(Names.HostRedirect(hosts, to)))
     val ruleDescription = Names.hostRuleDescription(hosts, to)
     val rulesetDescription = Names.hostRulesetDescription(domain, to)
-    assert(ruleDescription == "podval.dev, www.podval.dev -> www.podval.org")
-    assert(rulesetDescription == "podval.dev -> www.podval.org")
-    assert(Names.rulesetDescription(Some(rulesetDescription), None) == "podval.dev -> www.podval.org")
-    assert(Names.httpsSetting(proxied = false, alwaysUseHttps = false, mode) == Some("on"))
+    assert(ruleDescription == "alias.test, www.alias.test -> www.example.test")
+    assert(rulesetDescription == "alias.test -> www.example.test")
+    assert(Names.rulesetDescription(Some(rulesetDescription), None) == "alias.test -> www.example.test")
+    assert(Names.httpsSetting(proxied = false, alwaysUseHttps = false, mode) == "on")
     assert(Names.apexAndWwwRecords(domain, to, proxied = false, mode) == Seq(
       Names.RecordSpec("A", "@", "192.0.2.1", proxied = true, replaceCname = true),
       Names.RecordSpec("A", "www", "192.0.2.1", proxied = true, replaceCname = true)
     ))
     // record's replaceCname branch calls replaceCnamePulumiName. Besom rejects a shared call
     // as a resource name, so this test names that def and does not keep a second if.
-    assert(Names.replaceCnamePulumiName(domain, "@") == "dnsRecord:podval.dev-A-@")
-    assert(Names.replaceCnameAlias(domain, "@") == "dnsRecord:podval.dev-CNAME-@")
-    assert(Names.replaceCnamePulumiName(domain, "www") == "dnsRecord:podval.dev-A-www")
-    assert(Names.replaceCnameAlias(domain, "www") == "dnsRecord:podval.dev-CNAME-www")
+    assert(Names.replaceCnamePulumiName(domain, "@") == "dnsRecord:alias.test-A-@")
+    assert(Names.replaceCnameAlias(domain, "@") == "dnsRecord:alias.test-CNAME-@")
+    assert(Names.replaceCnamePulumiName(domain, "www") == "dnsRecord:alias.test-A-www")
+    assert(Names.replaceCnameAlias(domain, "www") == "dnsRecord:alias.test-CNAME-www")
 
-  test("OrganizationIam terraform@podval-infra billing.admin"):
-    assert(Names.serviceAccountPulumiName("terraform", "podval-infra") == "serviceAccount:terraform@podval-infra")
-    assert(Names.organizationIamName("serviceAccount:terraform@podval-infra", "billing.admin") ==
-      "serviceAccount:terraform@podval-infra/role:billing.admin")
-    assert(Names.serviceAccountMemberName("terraform", "podval-infra") ==
-      "serviceAccount:terraform@podval-infra.iam.gserviceaccount.com")
+  test("OrganizationIam terraform@example-infra billing.admin"):
+    assert(Names.serviceAccountPulumiName("terraform", "example-infra") == "serviceAccount:terraform@example-infra")
+    assert(Names.organizationIamName("serviceAccount:terraform@example-infra", "billing.admin") ==
+      "serviceAccount:terraform@example-infra/role:billing.admin")
+    assert(Names.serviceAccountMemberName("terraform", "example-infra") ==
+      "serviceAccount:terraform@example-infra.iam.gserviceaccount.com")
     assert(Names.iamRole("billing.admin") == "roles/billing.admin")
 
-  test("ProjectIam nina.dubinsky keeps the dot"):
-    assert(Names.userEmail("nina.dubinsky", "cognomath.org") == "nina.dubinsky@cognomath.org")
-    assert(Names.userResourceName("nina.dubinsky", "cognomath.org") == "user:nina.dubinsky@cognomath.org")
+  test("ProjectIam ada.lovelace keeps the dot"):
+    assert(Names.mailbox("ada.lovelace", "sample.test") == "ada.lovelace@sample.test")
+    assert(Names.userResourceName("ada.lovelace", "sample.test") == "user:ada.lovelace@sample.test")
     assert(Names.projectIamName(
-      "cognomath-firebase",
-      "user:nina.dubinsky@cognomath.org",
+      "sample-firebase",
+      "user:ada.lovelace@sample.test",
       "identitytoolkit.viewer"
-    ) == "project:cognomath-firebase/user:nina.dubinsky@cognomath.org/role:identitytoolkit.viewer")
+    ) == "project:sample-firebase/user:ada.lovelace@sample.test/role:identitytoolkit.viewer")
     assert(Names.iamRole("identitytoolkit.viewer") == "roles/identitytoolkit.viewer")
 
   test("artifact-registry service agent member is the ProjectIam name segment"):
@@ -106,202 +101,201 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(agent.member == member)
     assert(agent.resourceName == member)
     assert(Names.serviceAgentMember("123456789012", "artifactregistry") == member)
-    assert(Names.serviceAgentResourceName("123456789012", "artifactregistry") == member)
-    assert(Names.projectIamName("alter-rebbe-2", member, "storage.objectViewer") ==
-      "project:alter-rebbe-2/serviceAccount:service-123456789012@gcp-sa-artifactregistry.iam.gserviceaccount.com/role:storage.objectViewer")
+    assert(Names.projectIamName("archive-project", member, "storage.objectViewer") ==
+      "project:archive-project/serviceAccount:service-123456789012@gcp-sa-artifactregistry.iam.gserviceaccount.com/role:storage.objectViewer")
     assert(Names.iamRole("storage.objectViewer") == "roles/storage.objectViewer")
 
-  test("BucketIam treasure-hunt on cognomath-games"):
-    assert(Names.serviceAccountPulumiName("treasure-hunt", "cognomath-games") ==
-      "serviceAccount:treasure-hunt@cognomath-games")
+  test("BucketIam treasure-hunt on sample-games"):
+    assert(Names.serviceAccountPulumiName("treasure-hunt", "sample-games") ==
+      "serviceAccount:treasure-hunt@sample-games")
     assert(Names.bucketIamName(
-      "treasure-hunt.cognomath.org",
-      "serviceAccount:treasure-hunt@cognomath-games",
+      "treasure-hunt.sample.test",
+      "serviceAccount:treasure-hunt@sample-games",
       "storage.objectAdmin"
-    ) == "treasure-hunt.cognomath.org/serviceAccount:treasure-hunt@cognomath-games/role:storage.objectAdmin")
-    assert(Names.serviceAccountMemberName("treasure-hunt", "cognomath-games") ==
-      "serviceAccount:treasure-hunt@cognomath-games.iam.gserviceaccount.com")
+    ) == "treasure-hunt.sample.test/serviceAccount:treasure-hunt@sample-games/role:storage.objectAdmin")
+    assert(Names.serviceAccountMemberName("treasure-hunt", "sample-games") ==
+      "serviceAccount:treasure-hunt@sample-games.iam.gserviceaccount.com")
     assert(Names.iamRole("storage.objectAdmin") == "roles/storage.objectAdmin")
 
-  test("google origin cognomath.org www is a DNS-only CNAME"):
+  test("google origin sample.test www is a DNS-only CNAME"):
     assert(Names.googleHostedCname == "ghs.googlehosted.com")
     val mode = Names.apexMode(alias = false, www = "ghs.googlehosted.com")
     assert(mode == ApexMode.GoogleOrigin)
-    assert(Names.httpsSetting(proxied = false, alwaysUseHttps = false, mode) == Some("on"))
-    assert(Names.apexAndWwwRecords("cognomath.org", "ghs.googlehosted.com", proxied = false, mode) == Seq(
+    assert(Names.httpsSetting(proxied = false, alwaysUseHttps = false, mode) == "on")
+    assert(Names.apexAndWwwRecords("sample.test", "ghs.googlehosted.com", proxied = false, mode) == Seq(
       Names.RecordSpec("A", "@", "192.0.2.1", proxied = true, replaceCname = true),
       Names.RecordSpec("CNAME", "www", "ghs.googlehosted.com", proxied = false, replaceCname = false)
     ))
-    assert(Names.replaceCnamePulumiName("cognomath.org", "@") == "dnsRecord:cognomath.org-A-@")
-    assert(Names.replaceCnameAlias("cognomath.org", "@") == "dnsRecord:cognomath.org-CNAME-@")
+    assert(Names.replaceCnamePulumiName("sample.test", "@") == "dnsRecord:sample.test-A-@")
+    assert(Names.replaceCnameAlias("sample.test", "@") == "dnsRecord:sample.test-CNAME-@")
     // www is not replaceCname, so record calls dnsRecordPulumiName.
-    assert(Names.dnsRecordPulumiName("cognomath.org", "CNAME", "www") == "dnsRecord:cognomath.org-CNAME-www")
-    assert(Names.hostRedirectFor("cognomath.org", "ghs.googlehosted.com", mode) ==
-      Some(Names.HostRedirect(Seq("cognomath.org"), "www.cognomath.org")))
-    assert(Names.hostRuleDescription(Seq("cognomath.org"), "www.cognomath.org") == "cognomath.org -> www.cognomath.org")
-    assert(Names.hostRulesetDescription("cognomath.org", "www.cognomath.org") == "cognomath.org -> www.cognomath.org")
-    assertExtra("cognomath.org", "games", "c.storage.googleapis.com", "dnsRecord:cognomath.org-CNAME-games")
-    assertExtra("cognomath.org", "treasure-hunt", "c.storage.googleapis.com", "dnsRecord:cognomath.org-CNAME-treasure-hunt")
+    assert(Names.dnsRecordPulumiName("sample.test", "CNAME", "www") == "dnsRecord:sample.test-CNAME-www")
+    assert(Names.hostRedirectFor("sample.test", "ghs.googlehosted.com", mode) ==
+      Some(Names.HostRedirect(Seq("sample.test"), "www.sample.test")))
+    assert(Names.hostRuleDescription(Seq("sample.test"), "www.sample.test") == "sample.test -> www.sample.test")
+    assert(Names.hostRulesetDescription("sample.test", "www.sample.test") == "sample.test -> www.sample.test")
+    assertExtra("sample.test", "games", "c.storage.googleapis.com", "dnsRecord:sample.test-CNAME-games")
+    assertExtra("sample.test", "treasure-hunt", "c.storage.googleapis.com", "dnsRecord:sample.test-CNAME-treasure-hunt")
     assertExtra(
-      "cognomath.org",
+      "sample.test",
       "blog",
-      "blog.cognomath.org.ghs.googlehosted.com",
-      "dnsRecord:cognomath.org-CNAME-blog"
+      "blog.example.test.ghs.googlehosted.com",
+      "dnsRecord:sample.test-CNAME-blog"
     )
 
-  test("mixed podval.org and alter-rebbe.org extra CNAMEs stay DNS-only"):
+  test("mixed example.test and archive.test extra CNAMEs stay DNS-only"):
     assert(Names.bucketCname == "c.storage.googleapis.com")
-    val podvalMode = Names.apexMode(alias = false, www = "dubinsky.github.io")
+    val podvalMode = Names.apexMode(alias = false, www = "site.example.test")
     assert(podvalMode == ApexMode.Ordinary)
-    assert(Names.httpsSetting(proxied = true, alwaysUseHttps = true, podvalMode) == Some("on"))
-    assert(Names.httpsSetting(proxied = true, alwaysUseHttps = false, podvalMode) == Some("off"))
-    assert(Names.apexAndWwwRecords("podval.org", "dubinsky.github.io", proxied = true, podvalMode) == Seq(
-      Names.RecordSpec("CNAME", "@", "www.podval.org", proxied = true, replaceCname = false),
-      Names.RecordSpec("CNAME", "www", "dubinsky.github.io", proxied = true, replaceCname = false)
+    assert(Names.httpsSetting(proxied = true, alwaysUseHttps = true, podvalMode) == "on")
+    assert(Names.httpsSetting(proxied = true, alwaysUseHttps = false, podvalMode) == "off")
+    assert(Names.apexAndWwwRecords("example.test", "site.example.test", proxied = true, podvalMode) == Seq(
+      Names.RecordSpec("CNAME", "@", "www.example.test", proxied = true, replaceCname = false),
+      Names.RecordSpec("CNAME", "www", "site.example.test", proxied = true, replaceCname = false)
     ))
-    assert(Names.dnsRecordPulumiName("podval.org", "CNAME", "@") == "dnsRecord:podval.org-CNAME-@")
-    assert(Names.dnsRecordPulumiName("podval.org", "CNAME", "www") == "dnsRecord:podval.org-CNAME-www")
-    assert(Names.hostRedirectFor("podval.org", "dubinsky.github.io", podvalMode).isEmpty)
+    assert(Names.dnsRecordPulumiName("example.test", "CNAME", "@") == "dnsRecord:example.test-CNAME-@")
+    assert(Names.dnsRecordPulumiName("example.test", "CNAME", "www") == "dnsRecord:example.test-CNAME-www")
+    assert(Names.hostRedirectFor("example.test", "site.example.test", podvalMode).isEmpty)
     val googleHosted = "ghs.googlehosted.com"
-    assertExtra("podval.org", "calendar", googleHosted, "dnsRecord:podval.org-CNAME-calendar")
-    assertExtra("podval.org", "docs", googleHosted, "dnsRecord:podval.org-CNAME-docs")
-    assertExtra("podval.org", "drive", googleHosted, "dnsRecord:podval.org-CNAME-drive")
-    assertExtra("podval.org", "email", googleHosted, "dnsRecord:podval.org-CNAME-email")
-    assertExtra("podval.org", "groups", googleHosted, "dnsRecord:podval.org-CNAME-groups")
-    assertExtra("podval.org", "hangouts", googleHosted, "dnsRecord:podval.org-CNAME-hangouts")
-    assertExtra("podval.org", "mail", googleHosted, "dnsRecord:podval.org-CNAME-mail")
-    assertExtra("podval.org", "sheets", googleHosted, "dnsRecord:podval.org-CNAME-sheets")
-    assertExtra("podval.org", "slides", googleHosted, "dnsRecord:podval.org-CNAME-slides")
+    assertExtra("example.test", "calendar", googleHosted, "dnsRecord:example.test-CNAME-calendar")
+    assertExtra("example.test", "docs", googleHosted, "dnsRecord:example.test-CNAME-docs")
+    assertExtra("example.test", "drive", googleHosted, "dnsRecord:example.test-CNAME-drive")
+    assertExtra("example.test", "email", googleHosted, "dnsRecord:example.test-CNAME-email")
+    assertExtra("example.test", "groups", googleHosted, "dnsRecord:example.test-CNAME-groups")
+    assertExtra("example.test", "hangouts", googleHosted, "dnsRecord:example.test-CNAME-hangouts")
+    assertExtra("example.test", "mail", googleHosted, "dnsRecord:example.test-CNAME-mail")
+    assertExtra("example.test", "sheets", googleHosted, "dnsRecord:example.test-CNAME-sheets")
+    assertExtra("example.test", "slides", googleHosted, "dnsRecord:example.test-CNAME-slides")
     assertExtra(
-      "podval.org",
+      "example.test",
       "_acme-challenge.ha",
-      "_acme-challenge.dap5fvcpscokcbefsgj9vcig9njneqys.ui.nabu.casa",
-      "dnsRecord:podval.org-CNAME-_acme-challenge.ha"
+      "_acme-challenge.app.example.test",
+      "dnsRecord:example.test-CNAME-_acme-challenge.ha"
     )
     assertExtra(
-      "podval.org",
+      "example.test",
       "ha",
-      "dap5fvcpscokcbefsgj9vcig9njneqys.ui.nabu.casa",
-      "dnsRecord:podval.org-CNAME-ha"
+      "app.example.test",
+      "dnsRecord:example.test-CNAME-ha"
     )
-    assertExtra("podval.org", "dub", "dubinsky.github.io", "dnsRecord:podval.org-CNAME-dub")
-    assertExtra("podval.org", "nina", "ghs.google.com", "dnsRecord:podval.org-CNAME-nina")
-    assertExtra("podval.org", "ssh", "k39.podval.org", "dnsRecord:podval.org-CNAME-ssh")
-    assertExtra("podval.org", "sds", "k39.podval.org", "dnsRecord:podval.org-CNAME-sds")
+    assertExtra("example.test", "dub", "site.example.test", "dnsRecord:example.test-CNAME-dub")
+    assertExtra("example.test", "nina", "ghs.google.com", "dnsRecord:example.test-CNAME-nina")
+    assertExtra("example.test", "ssh", "host.example.test", "dnsRecord:example.test-CNAME-ssh")
+    assertExtra("example.test", "sds", "host.example.test", "dnsRecord:example.test-CNAME-sds")
 
-    val alterRebbeMode = Names.apexMode(alias = false, www = "opentorah.github.io")
+    val alterRebbeMode = Names.apexMode(alias = false, www = "docs.example.test")
     assert(alterRebbeMode == ApexMode.Ordinary)
-    assert(Names.apexAndWwwRecords("alter-rebbe.org", "opentorah.github.io", proxied = true, alterRebbeMode) == Seq(
-      Names.RecordSpec("CNAME", "@", "www.alter-rebbe.org", proxied = true, replaceCname = false),
-      Names.RecordSpec("CNAME", "www", "opentorah.github.io", proxied = true, replaceCname = false)
+    assert(Names.apexAndWwwRecords("archive.test", "docs.example.test", proxied = true, alterRebbeMode) == Seq(
+      Names.RecordSpec("CNAME", "@", "www.archive.test", proxied = true, replaceCname = false),
+      Names.RecordSpec("CNAME", "www", "docs.example.test", proxied = true, replaceCname = false)
     ))
-    assert(Names.hostRedirectFor("alter-rebbe.org", "opentorah.github.io", alterRebbeMode).isEmpty)
-    assertExtra("alter-rebbe.org", "app", googleHosted, "dnsRecord:alter-rebbe.org-CNAME-app")
-    assertExtra("alter-rebbe.org", "store", "c.storage.googleapis.com", "dnsRecord:alter-rebbe.org-CNAME-store")
-    assertExtra("alter-rebbe.org", "facsimiles", "c.storage.googleapis.com", "dnsRecord:alter-rebbe.org-CNAME-facsimiles")
+    assert(Names.hostRedirectFor("archive.test", "docs.example.test", alterRebbeMode).isEmpty)
+    assertExtra("archive.test", "app", googleHosted, "dnsRecord:archive.test-CNAME-app")
+    assertExtra("archive.test", "store", "c.storage.googleapis.com", "dnsRecord:archive.test-CNAME-store")
+    assertExtra("archive.test", "facsimiles", "c.storage.googleapis.com", "dnsRecord:archive.test-CNAME-facsimiles")
 
   test("apex mode tests alias before an exact google hosted www"):
     assert(Names.apexMode(alias = true, www = "ghs.googlehosted.com") == ApexMode.Alias)
     assert(Names.apexMode(alias = false, www = "ghs.googlehosted.com") == ApexMode.GoogleOrigin)
     assert(Names.apexMode(alias = false, www = "ghs.google.com") == ApexMode.Ordinary)
-    val blogAsWww = Names.apexMode(alias = false, www = "blog.cognomath.org.ghs.googlehosted.com")
+    val blogAsWww = Names.apexMode(alias = false, www = "blog.example.test.ghs.googlehosted.com")
     assert(blogAsWww == ApexMode.Ordinary)
-    assert(Names.httpsSetting(proxied = true, alwaysUseHttps = false, blogAsWww) == Some("off"))
-    assert(Names.httpsSetting(proxied = false, alwaysUseHttps = false, blogAsWww) == None)
+    assert(Names.httpsSetting(proxied = true, alwaysUseHttps = false, blogAsWww) == "off")
+    assert(Names.httpsSetting(proxied = false, alwaysUseHttps = false, blogAsWww) == "off")
     assert(Names.apexAndWwwRecords(
-      "cognomath.org",
-      "blog.cognomath.org.ghs.googlehosted.com",
+      "sample.test",
+      "blog.example.test.ghs.googlehosted.com",
       proxied = false,
       blogAsWww
     ) == Seq(
-      Names.RecordSpec("CNAME", "@", "www.cognomath.org", proxied = false, replaceCname = false),
+      Names.RecordSpec("CNAME", "@", "www.sample.test", proxied = false, replaceCname = false),
       Names.RecordSpec(
         "CNAME",
         "www",
-        "blog.cognomath.org.ghs.googlehosted.com",
+        "blog.example.test.ghs.googlehosted.com",
         proxied = false,
         replaceCname = false
       )
     ))
 
   test("replaceCname selects the alias options; a plain CNAME does not"):
-    val alias = Names.apexAndWwwRecords("podval.dev", "www.podval.org", proxied = false, ApexMode.Alias)
+    val alias = Names.apexAndWwwRecords("alias.test", "www.example.test", proxied = false, ApexMode.Alias)
     assert(alias.forall(_.replaceCname))
-    assert(alias.map(spec => Names.replaceCnameAlias("podval.dev", spec.name)) == Seq(
-      "dnsRecord:podval.dev-CNAME-@",
-      "dnsRecord:podval.dev-CNAME-www"
+    assert(alias.map(spec => Names.replaceCnameAlias("alias.test", spec.name)) == Seq(
+      "dnsRecord:alias.test-CNAME-@",
+      "dnsRecord:alias.test-CNAME-www"
     ))
     val google = Names.apexAndWwwRecords(
-      "cognomath.org",
+      "sample.test",
       Names.googleHostedCname,
       proxied = false,
       ApexMode.GoogleOrigin
     )
     assert(google.map(_.replaceCname) == Seq(true, false))
-    assert(Names.replaceCnameAlias("cognomath.org", "@") == "dnsRecord:cognomath.org-CNAME-@")
-    val ordinary = Names.apexAndWwwRecords("podval.org", "dubinsky.github.io", proxied = true, ApexMode.Ordinary)
+    assert(Names.replaceCnameAlias("sample.test", "@") == "dnsRecord:sample.test-CNAME-@")
+    val ordinary = Names.apexAndWwwRecords("example.test", "site.example.test", proxied = true, ApexMode.Ordinary)
     assert(ordinary.forall(spec => !spec.replaceCname))
     assert(!Names.extraCname("nina", "ghs.google.com").replaceCname)
-    assert(!Names.extraCname("blog", "blog.cognomath.org.ghs.googlehosted.com").replaceCname)
+    assert(!Names.extraCname("blog", "blog.example.test.ghs.googlehosted.com").replaceCname)
 
-  test("grok-bot key names for podval-infra"):
-    assert(Names.serviceAccountPulumiName("grok-bot", "podval-infra") == "serviceAccount:grok-bot@podval-infra")
-    assert(Names.serviceAccountKeyAdminName("serviceAccount:grok-bot@podval-infra", "terraform") ==
-      "serviceAccount:grok-bot@podval-infra/keyAdmin:terraform")
-    assert(Names.serviceAccountKeyName("serviceAccount:grok-bot@podval-infra") ==
-      "serviceAccount:grok-bot@podval-infra-key")
-    assert(Names.serviceAccountMemberName("grok-bot", "podval-infra") ==
-      "serviceAccount:grok-bot@podval-infra.iam.gserviceaccount.com")
+  test("grok-bot key names for example-infra"):
+    assert(Names.serviceAccountPulumiName("grok-bot", "example-infra") == "serviceAccount:grok-bot@example-infra")
+    assert(Names.serviceAccountKeyAdminName("serviceAccount:grok-bot@example-infra", "terraform") ==
+      "serviceAccount:grok-bot@example-infra/keyAdmin:terraform")
+    assert(Names.serviceAccountKeyName("serviceAccount:grok-bot@example-infra") ==
+      "serviceAccount:grok-bot@example-infra-key")
+    assert(Names.serviceAccountMemberName("grok-bot", "example-infra") ==
+      "serviceAccount:grok-bot@example-infra.iam.gserviceaccount.com")
 
   test("grok-bot read-only organization roles and state-bucket objectViewer"):
-    val podval = Names.serviceAccountPulumiName("grok-bot", "podval-infra")
+    val podval = Names.serviceAccountPulumiName("grok-bot", "example-infra")
     assert(Names.organizationIamName(podval, "browser") ==
-      "serviceAccount:grok-bot@podval-infra/role:browser")
+      "serviceAccount:grok-bot@example-infra/role:browser")
     assert(Names.organizationIamName(podval, "iam.securityReviewer") ==
-      "serviceAccount:grok-bot@podval-infra/role:iam.securityReviewer")
+      "serviceAccount:grok-bot@example-infra/role:iam.securityReviewer")
     assert(Names.organizationIamName(podval, "iam.serviceAccountViewer") ==
-      "serviceAccount:grok-bot@podval-infra/role:iam.serviceAccountViewer")
+      "serviceAccount:grok-bot@example-infra/role:iam.serviceAccountViewer")
     assert(Names.organizationIamName(podval, "serviceusage.serviceUsageViewer") ==
-      "serviceAccount:grok-bot@podval-infra/role:serviceusage.serviceUsageViewer")
+      "serviceAccount:grok-bot@example-infra/role:serviceusage.serviceUsageViewer")
     assert(Names.organizationIamName(podval, "billing.viewer") ==
-      "serviceAccount:grok-bot@podval-infra/role:billing.viewer")
+      "serviceAccount:grok-bot@example-infra/role:billing.viewer")
     assert(Names.organizationIamName(podval, "storage.bucketViewer") ==
-      "serviceAccount:grok-bot@podval-infra/role:storage.bucketViewer")
+      "serviceAccount:grok-bot@example-infra/role:storage.bucketViewer")
     assert(Names.iamRole("browser") == "roles/browser")
     assert(Names.iamRole("iam.securityReviewer") == "roles/iam.securityReviewer")
     assert(Names.iamRole("iam.serviceAccountViewer") == "roles/iam.serviceAccountViewer")
     assert(Names.iamRole("serviceusage.serviceUsageViewer") == "roles/serviceusage.serviceUsageViewer")
     assert(Names.iamRole("billing.viewer") == "roles/billing.viewer")
     assert(Names.iamRole("storage.bucketViewer") == "roles/storage.bucketViewer")
-    assert(Names.bucketIamName("state.podval.org", podval, "storage.objectViewer") ==
-      "state.podval.org/serviceAccount:grok-bot@podval-infra/role:storage.objectViewer")
+    assert(Names.bucketIamName("state.example.test", podval, "storage.objectViewer") ==
+      "state.example.test/serviceAccount:grok-bot@example-infra/role:storage.objectViewer")
     assert(Names.bucketIamName(
-      "state.opentorah.org",
-      Names.serviceAccountPulumiName("grok-bot", "opentorah-infra"),
+      "state.other.test",
+      Names.serviceAccountPulumiName("grok-bot", "other-infra"),
       "storage.objectViewer"
-    ) == "state.opentorah.org/serviceAccount:grok-bot@opentorah-infra/role:storage.objectViewer")
+    ) == "state.other.test/serviceAccount:grok-bot@other-infra/role:storage.objectViewer")
     assert(Names.bucketIamName(
-      "state.cognomath.org",
-      Names.serviceAccountPulumiName("grok-bot", "cognomath-infra"),
+      "state.sample.test",
+      Names.serviceAccountPulumiName("grok-bot", "sample-infra"),
       "storage.objectViewer"
-    ) == "state.cognomath.org/serviceAccount:grok-bot@cognomath-infra/role:storage.objectViewer")
+    ) == "state.sample.test/serviceAccount:grok-bot@sample-infra/role:storage.objectViewer")
     assert(Names.iamRole("storage.objectViewer") == "roles/storage.objectViewer")
 
   test("group, project, and service logical names"):
-    assert(Names.groupEmailAddress("info", "cognomath.org") == "info@cognomath.org")
-    assert(Names.groupPulumiName("info@cognomath.org") == "group:info@cognomath.org")
-    assert(Names.userResourceName("dub", "cognomath.org") == "user:dub@cognomath.org")
-    assert(Names.groupMembershipName("info@cognomath.org", "user:dub@cognomath.org") ==
-      "group:info@cognomath.org/user:dub@cognomath.org")
-    assert(Names.groupEmailAddress("gcp-organization-admins", "podval.org") == "gcp-organization-admins@podval.org")
-    assert(Names.groupPulumiName("gcp-organization-admins@podval.org") == "group:gcp-organization-admins@podval.org")
-    assert(Names.groupEmailAddress("classroom_teachers", "podval.org") == "classroom_teachers@podval.org")
-    assert(Names.projectPulumiName("podval-infra") == "project:podval-infra")
-    assert(Names.projectPulumiName("cognomath-firebase") == "project:cognomath-firebase")
-    assert(Names.projectPulumiName("cognomath-games") == "project:cognomath-games")
-    assert(Names.projectServiceName("podval-infra", "cloudidentity") == "project:podval-infra/service:cloudidentity")
-    assert(Names.projectServiceName("cognomath-firebase", "identitytoolkit") ==
-      "project:cognomath-firebase/service:identitytoolkit")
+    assert(Names.mailbox("info", "sample.test") == "info@sample.test")
+    assert(Names.groupPulumiName("info@sample.test") == "group:info@sample.test")
+    assert(Names.userResourceName("ada", "sample.test") == "user:ada@sample.test")
+    assert(Names.groupMembershipName("info@sample.test", "user:ada@sample.test") ==
+      "group:info@sample.test/user:ada@sample.test")
+    assert(Names.mailbox("gcp-organization-admins", "example.test") == "gcp-organization-admins@example.test")
+    assert(Names.groupPulumiName("gcp-organization-admins@example.test") == "group:gcp-organization-admins@example.test")
+    assert(Names.mailbox("classroom_teachers", "example.test") == "classroom_teachers@example.test")
+    assert(Names.projectPulumiName("example-infra") == "project:example-infra")
+    assert(Names.projectPulumiName("sample-firebase") == "project:sample-firebase")
+    assert(Names.projectPulumiName("sample-games") == "project:sample-games")
+    assert(Names.projectServiceName("example-infra", "cloudidentity") == "project:example-infra/service:cloudidentity")
+    assert(Names.projectServiceName("sample-firebase", "identitytoolkit") ==
+      "project:sample-firebase/service:identitytoolkit")
 
   test("registration order and the returned Seq are not the same"):
     import ZoneStep.*
@@ -318,46 +312,46 @@ final class LogicalNamesTest extends AnyFunSuite:
 
   test("mail: DKIM zones keep the caller text; the others refuse spoofing"):
     val caller = """"v=DKIM1; k=rsa; p=abc" "def""""
-    assert(Names.mailRecords("podval.org", Some(caller)) == Seq(
-      Names.RecordSpec("TXT", "podval.org", """"v=spf1 include:_spf.google.com ~all"""", proxied = false, replaceCname = false),
+    assert(Names.mailRecords("example.test", Some(caller)) == Seq(
+      Names.RecordSpec("TXT", "example.test", """"v=spf1 include:_spf.google.com ~all"""", proxied = false, replaceCname = false),
       Names.RecordSpec("TXT", "google._domainkey", caller, proxied = false, replaceCname = false),
       Names.RecordSpec("MX", "@", "smtp.google.com", proxied = false, replaceCname = false, priority = Some(1)),
       Names.RecordSpec("TXT", "_dmarc", """"v=DMARC1; p=none"""", proxied = false, replaceCname = false)
     ))
-    assert(Names.mailRecords("opentorah.org", Some(caller))(1).content == caller)
-    assert(Names.mailRecords("cognomath.org", Some(caller))(1).content == caller)
+    assert(Names.mailRecords("other.test", Some(caller))(1).content == caller)
+    assert(Names.mailRecords("sample.test", Some(caller))(1).content == caller)
     val refused = Seq(
-      Names.RecordSpec("TXT", "podval.dev", """"v=spf1 -all"""", proxied = false, replaceCname = false),
+      Names.RecordSpec("TXT", "alias.test", """"v=spf1 -all"""", proxied = false, replaceCname = false),
       Names.RecordSpec("TXT", "_dmarc", """"v=DMARC1; p=reject"""", proxied = false, replaceCname = false)
     )
-    assert(Names.mailRecords("podval.dev", None) == refused)
-    assert(Names.mailRecords("mathworlds.org", None).map(_.content) == refused.map(_.content))
-    assert(Names.mailRecords("alter-rebbe.org", None).map(_.content) == refused.map(_.content))
-    assert(Names.mailRecords("chumashquestions.org", None).map(_.name) == Seq("chumashquestions.org", "_dmarc"))
+    assert(Names.mailRecords("alias.test", None) == refused)
+    assert(Names.mailRecords("worlds.test", None).map(_.content) == refused.map(_.content))
+    assert(Names.mailRecords("archive.test", None).map(_.content) == refused.map(_.content))
+    assert(Names.mailRecords("books.test", None).map(_.name) == Seq("books.test", "_dmarc"))
 
   test("no verifications leaves mail records identical"):
     val caller = """"v=DKIM1; k=rsa; p=abc" "def""""
-    assert(Names.mailRecords("podval.org", Some(caller), Seq.empty) == Names.mailRecords("podval.org", Some(caller)))
-    assert(Names.mailRecords("opentorah.org", Some(caller), Seq.empty) == Names.mailRecords("opentorah.org", Some(caller)))
-    assert(Names.mailRecords("cognomath.org", Some(caller), Seq.empty) == Names.mailRecords("cognomath.org", Some(caller)))
-    assert(Names.mailRecords("podval.dev", None, Seq.empty) == Names.mailRecords("podval.dev", None))
-    assert(Names.mailRecords("mathworlds.org", None, Seq.empty) == Names.mailRecords("mathworlds.org", None))
-    assert(Names.mailRecords("alter-rebbe.org", None, Seq.empty) == Names.mailRecords("alter-rebbe.org", None))
-    assert(Names.mailRecords("chumashquestions.org", None, Seq.empty) == Names.mailRecords("chumashquestions.org", None))
-    assert(Names.mailRecords("podval.org", Some(caller)).forall(_.pulumiSuffix.isEmpty))
-    assert(Names.mailRecords("podval.dev", None).forall(_.pulumiSuffix.isEmpty))
+    assert(Names.mailRecords("example.test", Some(caller), Seq.empty) == Names.mailRecords("example.test", Some(caller)))
+    assert(Names.mailRecords("other.test", Some(caller), Seq.empty) == Names.mailRecords("other.test", Some(caller)))
+    assert(Names.mailRecords("sample.test", Some(caller), Seq.empty) == Names.mailRecords("sample.test", Some(caller)))
+    assert(Names.mailRecords("alias.test", None, Seq.empty) == Names.mailRecords("alias.test", None))
+    assert(Names.mailRecords("worlds.test", None, Seq.empty) == Names.mailRecords("worlds.test", None))
+    assert(Names.mailRecords("archive.test", None, Seq.empty) == Names.mailRecords("archive.test", None))
+    assert(Names.mailRecords("books.test", None, Seq.empty) == Names.mailRecords("books.test", None))
+    assert(Names.mailRecords("example.test", Some(caller)).forall(_.pulumiSuffix.isEmpty))
+    assert(Names.mailRecords("alias.test", None).forall(_.pulumiSuffix.isEmpty))
 
   test("SPF and an apex verification TXT coexist under distinct Pulumi names"):
-    val token = "google-site-verification=wi1SoHGWqw2RxdVWcBNZK0KPHMQ8ynhbhAl4DrF0Rss"
-    val id = "29f063d4"
+    val token = "google-site-verification=synthetic-token"
+    val id = "76a53435"
     assert(Names.verificationId(token) == id)
     assert(Names.quoteTxt("v=spf1 include:_spf.google.com ~all") == """"v=spf1 include:_spf.google.com ~all"""")
     assert(Names.quoteTxt("v=spf1 -all") == """"v=spf1 -all"""")
     assert(Names.quoteTxt("v=DMARC1; p=none") == """"v=DMARC1; p=none"""")
     assert(Names.quoteTxt("v=DMARC1; p=reject") == """"v=DMARC1; p=reject"""")
-    assert(Names.quoteTxt(token) == """"google-site-verification=wi1SoHGWqw2RxdVWcBNZK0KPHMQ8ynhbhAl4DrF0Rss"""")
+    assert(Names.quoteTxt(token) == """"google-site-verification=synthetic-token"""")
     val caller = """"v=DKIM1; k=rsa; p=abc" "def""""
-    val domain = "cognomath.org"
+    val domain = "sample.test"
     val mail = Names.mailRecords(domain, Some(caller))
     val withVerification = Names.mailRecords(domain, Some(caller), Seq(token))
     assert(withVerification.dropRight(1) == mail)
@@ -370,25 +364,25 @@ final class LogicalNamesTest extends AnyFunSuite:
       replaceCname = false
     ))
     assert(spf.pulumiSuffix.isEmpty)
-    assert(Names.dnsRecordPulumiName(domain, spf.typ, spf.name) == "dnsRecord:cognomath.org-TXT-cognomath.org")
+    assert(Names.dnsRecordPulumiName(domain, spf.typ, spf.name) == "dnsRecord:sample.test-TXT-sample.test")
     val verification = withVerification.last
     assert(verification == Names.RecordSpec(
       "TXT",
       domain,
-      """"google-site-verification=wi1SoHGWqw2RxdVWcBNZK0KPHMQ8ynhbhAl4DrF0Rss"""",
+      """"google-site-verification=synthetic-token"""",
       proxied = false,
       replaceCname = false,
       pulumiSuffix = Some(id)
     ))
     // record's suffix branch calls the 4-arg dnsRecordPulumiName. The 3-arg form stays SPF.
     assert(Names.dnsRecordPulumiName(domain, verification.typ, verification.name, id) ==
-      "dnsRecord:cognomath.org-TXT-cognomath.org-29f063d4")
+      "dnsRecord:sample.test-TXT-sample.test-76a53435")
     assert(Names.dnsRecordPulumiName(domain, verification.typ, verification.name, id) !=
       Names.dnsRecordPulumiName(domain, spf.typ, spf.name))
-    assert(Names.dnsRecordPulumiName("podval.org", "TXT", "podval.org", id) ==
-      "dnsRecord:podval.org-TXT-podval.org-29f063d4")
-    assert(Names.dnsRecordPulumiName("opentorah.org", "TXT", "opentorah.org", id) ==
-      "dnsRecord:opentorah.org-TXT-opentorah.org-29f063d4")
+    assert(Names.dnsRecordPulumiName("example.test", "TXT", "example.test", id) ==
+      "dnsRecord:example.test-TXT-example.test-76a53435")
+    assert(Names.dnsRecordPulumiName("other.test", "TXT", "other.test", id) ==
+      "dnsRecord:other.test-TXT-other.test-76a53435")
     val other = "google-site-verification=other-token"
     assert(Names.verificationId(other) != id)
     val both = Names.mailRecords(domain, Some(caller), Seq(token, other))
@@ -398,8 +392,8 @@ final class LogicalNamesTest extends AnyFunSuite:
     ))
 
   test("verification TXT is emitted when the zone has no Workspace mail"):
-    val token = "google-site-verification=wi1SoHGWqw2RxdVWcBNZK0KPHMQ8ynhbhAl4DrF0Rss"
-    val domain = "mathworlds.org"
+    val token = "google-site-verification=synthetic-token"
+    val domain = "worlds.test"
     val refused = Names.mailRecords(domain, None)
     val withVerification = Names.mailRecords(domain, None, Seq(token))
     assert(withVerification.dropRight(1) == refused)
@@ -408,13 +402,13 @@ final class LogicalNamesTest extends AnyFunSuite:
     val verification = withVerification.last
     assert(verification.name == domain)
     assert(verification.typ == "TXT")
-    assert(verification.content == """"google-site-verification=wi1SoHGWqw2RxdVWcBNZK0KPHMQ8ynhbhAl4DrF0Rss"""")
+    assert(verification.content == """"google-site-verification=synthetic-token"""")
     assert(verification.proxied == false)
     assert(verification.replaceCname == false)
-    assert(verification.pulumiSuffix == Some("29f063d4"))
-    assert(Names.dnsRecordPulumiName(domain, "TXT", domain, "29f063d4") ==
-      "dnsRecord:mathworlds.org-TXT-mathworlds.org-29f063d4")
-    assert(Names.dnsRecordPulumiName(domain, "TXT", domain, "29f063d4") !=
+    assert(verification.pulumiSuffix == Some("76a53435"))
+    assert(Names.dnsRecordPulumiName(domain, "TXT", domain, "76a53435") ==
+      "dnsRecord:worlds.test-TXT-worlds.test-76a53435")
+    assert(Names.dnsRecordPulumiName(domain, "TXT", domain, "76a53435") !=
       Names.dnsRecordPulumiName(domain, "TXT", domain))
 
   test("every zone: min TLS 1.2, DNSSEC active, CAA flags 0 and ttl 1"):
@@ -432,30 +426,87 @@ final class LogicalNamesTest extends AnyFunSuite:
       "issuewild" -> "letsencrypt.org"
     ))
     assert(Names.caaPairs.map { (tag, ca) =>
-      Names.caaPulumiName("podval.org", tag, ca)
+      Names.caaPulumiName("example.test", tag, ca)
     } == Seq(
-      "dnsRecord:podval.org-CAA-issue-pki.goog",
-      "dnsRecord:podval.org-CAA-issue-letsencrypt.org",
-      "dnsRecord:podval.org-CAA-issuewild-pki.goog",
-      "dnsRecord:podval.org-CAA-issuewild-letsencrypt.org"
+      "dnsRecord:example.test-CAA-issue-pki.goog",
+      "dnsRecord:example.test-CAA-issue-letsencrypt.org",
+      "dnsRecord:example.test-CAA-issuewild-pki.goog",
+      "dnsRecord:example.test-CAA-issuewild-letsencrypt.org"
     ))
 
-  test("chumashquestions.org path rule is before any host rule, and there is no host rule"):
-    val domain = "chumashquestions.org"
-    val mode = Names.apexMode(alias = false, www = "opentorah.github.io")
+  test("books.test path rule is before any host rule, and there is no host rule"):
+    val domain = "books.test"
+    val mode = Names.apexMode(alias = false, www = "docs.example.test")
     assert(mode == ApexMode.Ordinary)
-    assert(Names.hostRedirectFor(domain, "opentorah.github.io", mode).isEmpty)
+    assert(Names.hostRedirectFor(domain, "docs.example.test", mode).isEmpty)
     val path = "/book.pdf"
-    val to = "https://www.chumashquestions.org/book/book.pdf"
-    assert(Names.pathRuleDescription(path, to) == "/book.pdf -> https://www.chumashquestions.org/book/book.pdf")
+    val to = "https://www.books.test/book/book.pdf"
+    assert(Names.pathRuleDescription(path, to) == "/book.pdf -> https://www.books.test/book/book.pdf")
     assert(Names.redirectRulesInOrder(Seq(path), None) == Seq(path))
-    assert(Names.pathRulesetDescription(domain) == "chumashquestions.org path redirects")
+    assert(Names.pathRulesetDescription(domain) == "books.test path redirects")
     assert(Names.rulesetDescription(None, Some(Names.pathRulesetDescription(domain))) ==
-      "chumashquestions.org path redirects")
+      "books.test path redirects")
     assert(Names.redirectRulesInOrder(Seq(path), Some("host")) == Seq(path, "host"))
-    val hostNote = "podval.dev -> www.podval.org"
-    assert(Names.rulesetDescription(Some(hostNote), Some("podval.dev path redirects")) ==
-      "podval.dev -> www.podval.org; podval.dev path redirects")
+    val hostNote = "alias.test -> www.example.test"
+    assert(Names.rulesetDescription(Some(hostNote), Some("alias.test path redirects")) ==
+      "alias.test -> www.example.test; alias.test path redirects")
+
+  test("duplicate CNAME labels and apex labels fail before a zone is built"):
+    val duplicate = intercept[IllegalArgumentException] {
+      Names.rejectDuplicateCnames("example.test", Seq("ha" -> "a.example.test", "ha" -> "b.example.test"))
+    }
+    assert(duplicate.getMessage == "duplicate CNAME label ha in zone example.test")
+    val apex = intercept[IllegalArgumentException] {
+      Names.rejectDuplicateCnames("example.test", Seq("www" -> "site.example.test"))
+    }
+    assert(apex.getMessage == "CNAME label www is already used by the apex records in zone example.test")
+    val at = intercept[IllegalArgumentException] {
+      Names.rejectDuplicateCnames("example.test", Seq("@" -> "site.example.test"))
+    }
+    assert(at.getMessage == "CNAME label @ is already used by the apex records in zone example.test")
+    Names.rejectDuplicateCnames("example.test", Seq("ha" -> "app.example.test"))
+
+  test("identical verification ids fail and a proxied CNAME cannot reuse a label"):
+    val token = "google-site-verification=synthetic-token"
+    val duplicated = intercept[IllegalArgumentException] {
+      Names.rejectDuplicateVerifications("example.test", Seq(token, token))
+    }
+    assert(duplicated.getMessage == "duplicate verification id 76a53435 in zone example.test")
+    Names.rejectDuplicateVerifications("example.test", Seq(token, "google-site-verification=other"))
+    val claims = Names.CnameClaims("example.test", Seq("ha"))
+    val taken = intercept[IllegalArgumentException](claims.claim("ha"))
+    assert(taken.getMessage == "proxied CNAME label ha is already used in zone example.test")
+    val www = intercept[IllegalArgumentException](claims.claim("www"))
+    assert(www.getMessage == "proxied CNAME label www is already used in zone example.test")
+    claims.claim("app")
+    val again = intercept[IllegalArgumentException](claims.claim("app"))
+    assert(again.getMessage == "proxied CNAME label app is already used in zone example.test")
+
+  test("gcp:project must equal the program infra project id"):
+    assert(Names.requireInfraProjectId("example-infra", "example-infra") == "example-infra")
+    val mismatch = intercept[IllegalArgumentException] {
+      Names.requireInfraProjectId("other-infra", "example-infra")
+    }
+    assert(mismatch.getMessage ==
+      "gcp:project is 'other-infra' but this program's infra project id is 'example-infra'")
+
+  test("a person is one group membership; owners stay ahead of managers and members"):
+    val ada = User("ada", "example.test")
+    val grace = User("grace", "example.test")
+    val alan = User("alan", "example.test")
+    assert(User.groupPeople(Seq(ada), Seq.empty, Seq(grace)) == Seq(
+      (ada, true, false),
+      (grace, false, false)
+    ))
+    assert(User.groupPeople(Seq(ada), Seq.empty, Seq(ada, grace)) == Seq(
+      (ada, true, false),
+      (grace, false, false)
+    ))
+    assert(User.groupPeople(Seq(ada), Seq(ada, alan), Seq(grace, alan)) == Seq(
+      (ada, true, true),
+      (alan, false, true),
+      (grace, false, false)
+    ))
 
   private def assertExtra(domain: String, name: String, target: String, pulumiName: String): Unit =
     val spec = Names.extraCname(name, target)

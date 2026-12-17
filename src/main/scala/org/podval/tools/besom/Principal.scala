@@ -18,13 +18,6 @@ object Principal:
     extension(allUsers: Output[AllUsers.type])(using ctx: Context)
       override def principalResourceName: Output[String] = Output("allUsers")
 
-  // A special identifier that represents anyone who is authenticated with a Google account or a service account.
-  object AllAuthenticatedUsers
-
-  given Principal[AllAuthenticatedUsers.type]:
-    extension (allUsers: Output[AllAuthenticatedUsers.type])(using ctx: Context)
-      override def principalResourceName: Output[String] = Output("allAuthenticatedUsers")
-      
   // user:{emailid}: An email address that represents a specific Google account.    
   given Principal[User]:
     extension (user: Output[User])(using ctx: Context)

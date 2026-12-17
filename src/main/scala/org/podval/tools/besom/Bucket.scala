@@ -32,7 +32,7 @@ final class Bucket(
     ))
   ), gcpResourceOptions())
 
-  override def resources: Seq[Output[?]] =
+  override lazy val resources: Seq[Output[?]] = {
     val forPublic: Option[BucketIam[Principal.AllUsers.type]] =
       Option.when(isPublic)(BucketIam(this, Output(Principal.AllUsers), "storage.objectViewer"))
     val forServiceAccount: Option[BucketIam[Account]] =
@@ -42,3 +42,4 @@ final class Bucket(
       forPublic.toList ++
       forServiceAccount.toList
     )
+  }
