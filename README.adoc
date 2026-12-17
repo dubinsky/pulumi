@@ -28,8 +28,6 @@ people.
 Besom facilitates writing Pulumi code in a native Scala style and integrates with the effects systems!
 Using Besom SDK with Pulumi is my current choice.
 
-(Notes on Terraform are in link:README-terraform.adoc[README-terraform])
-
 == Google Workspace - Terraform Only
 
 Unlike https://registry.terraform.io/providers/hashicorp/googleworkspace/latest/docs[Terraform], Pulumi does not have a
@@ -239,6 +237,10 @@ The code is packaged as an `application` with
 link:domain-infra/besom/src/main/scala/tld/domain/infra/Main.scala[`tld.domain.infra.Main`] as the main class.
 That object extends `org.podval.tools.besom.Main` and does not define `main` (`Main.main` is `Pulumi.run`).
 `pulumi` detects the Gradle build file and runs the application with `gradlew run --console=plain`.
+
+A stack with enough `DnsZone`s overflows Besom `Result.runM`.
+CognoMath sets `applicationDefaultJvmArgs = ['-Xss8m']` because eight zones already do.
+The sample has one zone and does not set it.
 
 That run uses the project directory, the directory that contains `Pulumi.yaml`, as the program's working directory.
 Besom starts `gradlew run --console=plain` there, and Gradle's `run` task starts the application JVM with the same

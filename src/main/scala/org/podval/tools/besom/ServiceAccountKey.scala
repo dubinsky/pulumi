@@ -38,4 +38,4 @@ final class ServiceAccountKey(
   val credentials: Output[String] =
     key.flatMap(_.privateKey).map(ServiceAccountCredentials.json).flatMap(json => Output.secret(json))
 
-  override def resources: Seq[Output[?]] = keyAdminMembers :+ key :+ credentials
+  override lazy val resources: Seq[Output[?]] = keyAdminMembers :+ key :+ credentials

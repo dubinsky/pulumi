@@ -19,12 +19,7 @@ plugins {
   id 'org.podval.conventions.settings' version '0.6.0'
 }
 
-podvalSettings {
-  acceptVersionIf { version ->
-    // Besom stable line: 9.0.0-core.0.5, 6.20.0-core.0.5. Not 1.0.0-legacy, not 0.017.
-    version ==~ /[0-9]+(\.[0-9]+)*-core\.[0-9]+(\.[0-9]+)*/
-  }
-}
+apply from: '../../gradle/besom-accept.settings.gradle'
 
 dependencyResolutionManagement {
   repositories {
@@ -34,13 +29,6 @@ dependencyResolutionManagement {
     }
 
     mavenCentral()
-
-    maven {
-      name = 'mavenCentralSnapshots'
-      url = 'https://oss.sonatype.org/content/repositories/snapshots'
-    }
-
-    mavenLocal()
   }
 }
 

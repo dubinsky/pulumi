@@ -16,9 +16,11 @@ abstract class Main(
 
   private def mainDo(using ctx: Context): Stack =
     given gcp: Gcp = Gcp(
-      domain = domain, 
+      domain = domain,
       billingAccountDisplayName = billingAccountDisplayName,
-      project = Config("gcp").requireString("project")
+      project = Config("gcp").requireString("project").map { configured =>
+        Names.requireInfraProjectId(configured, infraProjectId)
+      }
     )
     
     given cloudFlare: CloudFlare = CloudFlare(

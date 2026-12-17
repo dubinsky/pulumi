@@ -36,4 +36,4 @@ final class GoogleAccessIdentityProvider(
   // puts this in allowedIdps.
   val id: Output[String] = provider.id.map(Names.cloudflareUuid)
 
-  override def resources: Seq[Output[?]] = Seq(provider)
+  override lazy val resources: Seq[Output[?]] = Seq(provider)

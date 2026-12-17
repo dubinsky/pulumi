@@ -50,4 +50,4 @@ final class SelfHostedAccess(
     cloudflareResourceOptions()
   )
 
-  override def resources: Seq[Output[?]] = Seq(application)
+  override lazy val resources: Seq[Output[?]] = Seq(application)

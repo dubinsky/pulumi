@@ -83,7 +83,8 @@ object Main extends org.podval.tools.besom.Main(
 
   // WithResources forces child Outputs, including one built inside flatMap.
   // A hand-built resource has to pass gcpResourceOptions() or cloudflareResourceOptions().
-  // Version literals stay inline in those methods. Besom rejects a val in CustomResourceOptions.
+  // Those methods pin the provider with PluginVersions, an inline val. Besom rejects a runtime val
+  // in CustomResourceOptions.
   override def resources(infraProject: Project)(using
     ctx: Context,
     gcp: Gcp

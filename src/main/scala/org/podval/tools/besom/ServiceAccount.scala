@@ -26,7 +26,7 @@ final class ServiceAccount(
       ), gcpResourceOptions())
     yield result
 
-  override def resources: Seq[Output[?]] =
+  override lazy val resources: Seq[Output[?]] =
     Seq(account) ++ WithResources(Seq(
       OrganizationIam(account, organizationRoles),
       ProjectIam(project, account, projectRoles)
