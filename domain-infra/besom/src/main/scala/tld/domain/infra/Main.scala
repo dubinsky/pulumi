@@ -16,33 +16,6 @@ object Main extends org.podval.tools.besom.Main(
 ):
   override def administrators(using gcp: Gcp): Seq[User] = Seq(User.user("admin"))
 
-  override val infraProjectServiceNames: Seq[String] = Seq(
-    "cloudbilling", // "Cloud Billing API"
-    "cloudidentity",
-    "cloudresourcemanager", // "Cloud Resource Manager API" for project operations
-    "iam", // "Identity and Access Management (IAM) API" for Service Account creation
-    "iamcredentials", // "IAM Service Account Credentials API"
-    "logging",
-    "monitoring",
-    "serviceusage", // "Service Usage API" for listing/enabling/disabling services
-    "storage",
-    "storage-api",
-    "storage-component"
-  )
-
-  override val terraformServiceAccountOrganizationRoles: Seq[String] = Seq(
-    "billing.admin",
-    "compute.admin",
-    "iam.organizationRoleAdmin",
-    "iam.serviceAccountAdmin",
-    "managedidentities.admin",
-    "resourcemanager.organizationAdmin",
-    "resourcemanager.folderAdmin",
-    "resourcemanager.projectCreator",
-    "serviceusage.serviceUsageAdmin",
-    "storage.admin"
-  )
-
   override val organizationAdminsGroupOrganizationRoles: Seq[String] = Seq(
     "billing.admin",
     "cloudasset.owner",

@@ -29,8 +29,8 @@ import besom.{Config, Context, NonEmptyString, Output}
 // not a string stays Besom's decode error. Output.secret wraps the value: Besom's own secret
 // mark checks the bare key, and Pulumi stores the namespaced key, so the wrap redacts a preview.
 //
-// Pass clientId and clientSecret to GoogleAccessIdentityProvider, or export them
-// (additionalExports). Nothing is written to a file. The name must be non-empty;
+// Pass clientId and clientSecret to GoogleAccessIdentityProvider, or put them on a
+// StackExports in the stack. Nothing is written to a file. The name must be non-empty;
 // Names.googleOAuthClientIdKey checks that before any config read.
 final class GoogleOAuthClient(name: String)(using Context):
 

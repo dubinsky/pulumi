@@ -14,7 +14,7 @@ import besom.api.random.{RandomBytes, RandomBytesArgs}
 // of {"a": account, "s": secret, "t": uuid}, which is cloudflared's TunnelToken.Encode.
 // Nothing calls the tunnel-token API, so a read-only preview does not need Tunnel Edit.
 //
-// `token` is a secret Output. A stack exports it (additionalExports). Pulumi prints
+// `token` is a secret Output. A stack puts it on a StackExports. Pulumi prints
 // [secret]. The value is not written to a file and is not logged.
 //
 // Ingress is Names.remoteTunnelIngress: the public hostname goes to `service` with

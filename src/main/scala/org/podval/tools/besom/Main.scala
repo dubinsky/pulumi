@@ -30,10 +30,15 @@ abstract class Main(
       cloudFlareAccountId
     )
 
+    // Checked here, on the value the stack returned, before Project registers a service.
+    // The resource name is project:<id>/service:<name>, so a repeat would be a second URN.
+    val services = infraProjectServiceNames
+    Main.requireDistinctServices(services)
+
     val infraProject: Project = Project(
       id = infraProjectId,
       displayName = infraProjectName,
-      services = infraProjectServiceNames
+      services = services
     )
 
     val stateBucket: Bucket = Bucket(
@@ -94,7 +99,15 @@ abstract class Main(
     // Main calls WithResources once here, after groups() and dnsZones() have already run.
     // dnsZones runs before zeroTrust, so a tunnel can use the zone instance just built.
     // zeroTrust is appended. Registration of the resources above stays in this order.
+    // resources() and zeroTrust() run once. A second call would construct another carrier
+    // and register another URN for anything those sequences build.
     val zones: Seq[DnsZone] = dnsZones
+    val ownResources: Seq[WithResources] = this.resources(infraProject)
+    val trust: Seq[WithResources] = zeroTrust(zones)
+    val exportCarriers: Seq[StackExports] =
+      (ownResources ++ trust).collect { case carrier: StackExports => carrier }
+    // Main.exportNames is the exports(...) list below. A carrier that reuses one fails here.
+    Main.requireExportNames(Main.exportNames, exportCarriers.map(_.exportNames))
     val resources: Seq[Output[?]] = Seq(
       gcp.provider,
       cloudFlare.provider
@@ -111,11 +124,11 @@ abstract class Main(
       ) ++
       groups ++
       zones ++
-      this.resources(infraProject) ++
-      zeroTrust(zones)
+      ownResources ++
+      trust
     )
 
-    additionalExports(Stack(resources *)
+    additionalExports(StackExports.register(Stack(resources *)
       .exports(
         domain = gcp.domain,
         project = gcp.provider.project,
@@ -125,12 +138,20 @@ abstract class Main(
         cloudFlareAccount = cloudFlare.accountId,
         // Forces credentials, the privateKey map that decodes the JSON. Secret output.
         grokBotKey = grokBotKey.credentials
-      ))
+      ), exportCarriers))
 
   def administrators(using gcp: Gcp): Seq[User]
 
-  def infraProjectServiceNames: Seq[String]
-  def terraformServiceAccountOrganizationRoles: Seq[String]
+  // Shared infra-project APIs. A stack extends the list with
+  // `super.infraProjectServiceNames ++ Seq(...)`.
+  // requireDistinctServices rejects a repeated name before Project registers the services.
+  def infraProjectServiceNames: Seq[String] = Main.defaultInfraProjectServiceNames
+
+  // Shared terraform organization roles. A stack filters or replaces this list
+  // (`super.terraformServiceAccountOrganizationRoles.filterNot(_ == "compute.admin")`).
+  // Unprefixed; OrganizationIam calls Names.iamRole.
+  def terraformServiceAccountOrganizationRoles: Seq[String] =
+    Main.defaultTerraformServiceAccountOrganizationRoles
 
   // Read-only organization roles. A consumer overrides this the same way as the terraform list.
   // Unprefixed; OrganizationIam calls Names.iamRole. The state-bucket object read is not in this list.
@@ -158,12 +179,11 @@ abstract class Main(
     cloudFlare: CloudFlare
   ): Seq[WithResources] = Seq.empty
 
-  // Named stack outputs on top of the ones Main already exports. Default leaves the
-  // stack unchanged. A homelab stack exports the tunnel token and the origin app's
-  // Google client here. The values are secret Outputs, so Pulumi prints [secret]
+  // Named stack outputs after the ones Main already exports and after StackExports
+  // collected from resources and zeroTrust. Default leaves the stack unchanged.
+  // An app's export names belong on a StackExports in that stack (cloudflaredGrampsToken),
+  // not on a library resource. The values are secret Outputs, so Pulumi prints [secret]
   // unless `pulumi stack output --show-secrets` is asked for that name.
-  // Export names are chosen here, in the stack, because they name that app
-  // (cloudflaredGrampsToken), not a library resource.
   def additionalExports(stack: Stack)(using ctx: Context): Stack = stack
 
   def groups(using
@@ -177,3 +197,62 @@ abstract class Main(
     ctx: Context,
     gcp: Gcp
   ): Seq[WithResources]
+
+object Main:
+  // Keep in step with the exports(...) arguments in mainDo.
+  private[besom] val exportNames: Seq[String] = Seq(
+    "domain",
+    "project",
+    "org",
+    "billingAccount",
+    "directoryCustomer",
+    "cloudFlareAccount",
+    "grokBotKey"
+  )
+
+  private[besom] val defaultInfraProjectServiceNames: Seq[String] = Seq(
+    "cloudbilling", // "Cloud Billing API"
+    "cloudidentity",
+    "cloudresourcemanager", // "Cloud Resource Manager API" for project operations
+    "iam", // "Identity and Access Management (IAM) API" for Service Account creation
+    "iamcredentials", // "IAM Service Account Credentials API"
+    "logging",
+    "monitoring",
+    "serviceusage", // "Service Usage API" for listing/enabling/disabling services
+    "storage",
+    "storage-api",
+    "storage-component"
+  )
+
+  private[besom] val defaultTerraformServiceAccountOrganizationRoles: Seq[String] = Seq(
+    "billing.admin",
+    "compute.admin",
+    "iam.organizationRoleAdmin",
+    "iam.serviceAccountAdmin",
+    "managedidentities.admin",
+    "resourcemanager.organizationAdmin",
+    "resourcemanager.folderAdmin",
+    "resourcemanager.projectCreator",
+    "serviceusage.serviceUsageAdmin",
+    "storage.admin"
+  )
+
+  // First repeated name, in list order. names.diff(distinct) is the multiset excess.
+  private[besom] def requireDistinctServices(names: Seq[String]): Unit =
+    val duplicate = names.diff(names.distinct)
+    if duplicate.nonEmpty then
+      throw IllegalArgumentException(s"duplicate infra project service: ${duplicate.head}")
+
+  // reserved is exportNames. groups follow resources, then zeroTrust.
+  // An empty name fails before a duplicate of that empty name would.
+  private[besom] def requireExportNames(reserved: Seq[String], groups: Seq[Seq[String]]): Unit =
+    val seen = reserved.foldLeft(Set.empty[String]) { (acc, name) =>
+      if acc.contains(name) then throw IllegalArgumentException(s"duplicate stack export: $name")
+      acc + name
+    }
+    groups.flatten.foldLeft(seen) { (acc, name) =>
+      if name.isEmpty then throw IllegalArgumentException("stack export name is empty")
+      if acc.contains(name) then throw IllegalArgumentException(s"duplicate stack export: $name")
+      acc + name
+    }
+    ()

@@ -504,7 +504,7 @@ The run token is standard base64 of `{"a": account, "s": secret, "t": uuid}`, th
 `TunnelToken.Encode`.
 The program does not call Cloudflare's token endpoint and does not write the token to a file.
 `RemoteTunnel.token` is a secret Output.
-The stack exports it from `additionalExports`.
+The stack puts it on a `StackExports` returned from `zeroTrust` or `resources`.
 `pulumi preview` prints `[secret]`.
 The value comes out only with:
 
@@ -535,7 +535,7 @@ $ pulumi config set --secret googleOAuth:grampsClientSecret '...'
 ----
 
 `GoogleOAuthClient("cloudflareAccess").clientId` and `.clientSecret` are the input of the Google identity provider.
-`GoogleOAuthClient("gramps")` is what a stack exports from `additionalExports`, the same way as the tunnel token.
+`GoogleOAuthClient("gramps")` is what a stack puts on that `StackExports`, the same way as the tunnel token.
 Nothing is written under `Keys`.
 
 `pulumi up` needs these additional account token permissions (the zone permissions above stay):
