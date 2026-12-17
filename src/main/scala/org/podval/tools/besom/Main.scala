@@ -43,7 +43,7 @@ abstract class Main(
       project = infraProject,
       id = "terraform",
       displayName = "terraform",
-      description = "Service Account for Terraform",
+      description = "Service Account for Pulumi",
       organizationRoles = terraformServiceAccountOrganizationRoles,
       projectRoles = Seq.empty
     )
@@ -75,7 +75,7 @@ abstract class Main(
     val grokBotStateBucketRead = BucketIam(
       stateBucket,
       grokBotServiceAccount.account,
-      "storage.objectViewer"
+      Names.objectViewerRole
     )
 
     val adminsGroup: Group = Group(

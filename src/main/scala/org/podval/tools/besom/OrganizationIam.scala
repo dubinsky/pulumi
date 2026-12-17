@@ -10,11 +10,11 @@ final class OrganizationIam[A: Principal](
   principal: Output[A], 
   roles: Seq[String]
 )(using ctx: Context, gcp: Gcp) extends WithResources:
-  override lazy val resources: Seq[Output[IamMember]] =
+  override protected def build(): Seq[Output[IamMember]] =
     IamBindings.eachRole(principal, roles) { (role, principalResourceName) =>
       IamMember(Names.organizationIamName(principalResourceName, role), IamMemberArgs(
         orgId = gcp.orgId,
         member = principal.principalMember,
         role = Names.iamRole(role)
-      ), gcpResourceOptions())
+      ), ResourceOptions.gcp())
     }

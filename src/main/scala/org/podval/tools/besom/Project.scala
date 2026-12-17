@@ -22,9 +22,9 @@ final class Project(
     // Empty stays None. Firebase is the stack that passes labels (firebase -> enabled).
     labels = if labels.isEmpty then None else Some(labels),
     autoCreateNetwork = autoCreateNetwork
-  ), gcpResourceOptions())
+  ), ResourceOptions.gcp())
 
-  override lazy val resources: Seq[Output[?]] = {
+  override protected def build(): Seq[Output[?]] = {
     // pulumi import "gcp:projects/service:Service" "project:<project id>/service:<service>" "<project id>/<service>.googleapis.com"
     val serviceResources: Seq[Output[Service]] =
       for service <- services yield
@@ -33,7 +33,7 @@ final class Project(
           result: Service <- Service(Names.projectServiceName(projectId, service), ServiceArgs(
             project = projectId,
             service = s"$service.googleapis.com"
-          ), gcpResourceOptions())
+          ), ResourceOptions.gcp())
         yield result
 
     Seq(project) ++

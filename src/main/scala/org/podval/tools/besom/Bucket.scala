@@ -30,13 +30,13 @@ final class Bucket(
     website = notFoundPage.map(notFoundPage => BucketWebsiteArgs(
       notFoundPage = notFoundPage
     ))
-  ), gcpResourceOptions())
+  ), ResourceOptions.gcp())
 
-  override lazy val resources: Seq[Output[?]] = {
+  override protected def build(): Seq[Output[?]] = {
     val forPublic: Option[BucketIam[Principal.AllUsers.type]] =
-      Option.when(isPublic)(BucketIam(this, Output(Principal.AllUsers), "storage.objectViewer"))
+      Option.when(isPublic)(BucketIam(this, Output(Principal.AllUsers), Names.objectViewerRole))
     val forServiceAccount: Option[BucketIam[Account]] =
-      serviceAccount.map(serviceAccount => BucketIam(this, serviceAccount.account, "storage.objectAdmin"))
+      serviceAccount.map(serviceAccount => BucketIam(this, serviceAccount.account, Names.objectAdminRole))
 
     Seq(bucket) ++ WithResources(
       forPublic.toList ++

@@ -15,7 +15,7 @@ final class ProjectIam[A: Principal](
   principal: Output[A],
   roles: Seq[String]
 )(using ctx: Context) extends WithResources:
-  override lazy val resources: Seq[Output[?]] =
+  override protected def build(): Seq[Output[?]] =
     IamBindings.eachRole(principal, roles) { (role, principalResourceName) =>
       project.project.projectId.flatMap { projectId =>
         IamMember(
@@ -23,6 +23,6 @@ final class ProjectIam[A: Principal](
             project = projectId,
             member = principal.principalMember,
             role = Names.iamRole(role)
-          ), gcpResourceOptions())
+          ), ResourceOptions.gcp())
       }
     }

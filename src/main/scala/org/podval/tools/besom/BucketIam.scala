@@ -13,7 +13,7 @@ final class BucketIam[A: Principal](
   principal: Output[A],
   role: String
 )(using ctx: Context) extends WithResources:
-  override lazy val resources: Seq[Output[BucketIamMember]] =
+  override protected def build(): Seq[Output[BucketIamMember]] =
     IamBindings.eachRole(principal, Seq(role)) { (role, principalResourceName) =>
       bucket.bucket.name.flatMap { bucketName =>
         BucketIamMember(
@@ -21,7 +21,7 @@ final class BucketIam[A: Principal](
             bucket = bucketName,
             member = principal.principalMember,
             role = Names.iamRole(role)
-          ), gcpResourceOptions()
+          ), ResourceOptions.gcp()
         )
       }
     }

@@ -10,9 +10,9 @@ final class Group(
   displayName: String,
   description: String,
   owners: Seq[User],
+  managers: Seq[User] = Seq.empty,
   members: Seq[User],
-  organizationRoles: Seq[String],
-  managers: Seq[User] = Seq.empty
+  organizationRoles: Seq[String]
 )(using ctx: Context, gcp: Gcp) extends WithResources:
   // pulumi import "gcp:cloudidentity/group:Group" "group:<group email>" "groups/<group id #>"
   // Note: for members - "memberships", unlike Terraform ids where "members" is used!
@@ -32,10 +32,10 @@ final class Group(
         parent = pulumi"customers/${gcp.directoryCustomerId}"
       ),
       // ForceNew in newer GCP provider; was unset in old state. Do not replace existing groups.
-      gcpResourceOptions(Names.ignoreInitialGroupConfig)
+      ResourceOptions.gcp(Names.ignoreInitialGroupConfig)
     )
 
-  override lazy val resources: Seq[Output[?]] =
+  override protected def build(): Seq[Output[?]] =
     val people = User.groupPeople(owners, managers, members)
     Seq(group) ++ WithResources(Seq(
       OrganizationIam(group, organizationRoles)
@@ -47,9 +47,7 @@ final class Group(
   private val groupLabels: Map[String, String] = Map("cloudidentity.googleapis.com/groups.discussion_forum" -> "")
 
   private def membershipRoles(owner: Boolean, manager: Boolean): List[GroupMembershipRoleArgs] =
-    List(groupRole("MEMBER")) ++
-      (if owner then List(groupRole("OWNER")) else Nil) ++
-      (if manager then List(groupRole("MANAGER")) else Nil)
+    Names.groupMembershipRoles(owner, manager).map(groupRole)
 
   private def membership(
     group: Output[GroupGCP],
@@ -68,7 +66,7 @@ final class Group(
             preferredMemberKey = GroupMembershipPreferredMemberKeyArgs(id = user.email),
             roles = roles
           ),
-          gcpResourceOptions(Names.ignoreCreateIgnoreAlreadyExists)
+          ResourceOptions.gcp(Names.ignoreCreateIgnoreAlreadyExists)
         )
     yield result
 

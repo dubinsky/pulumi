@@ -6,8 +6,12 @@ private[besom] object Names:
   val googleHostedCname: String = "ghs.googlehosted.com"
   val bucketCname: String = "c.storage.googleapis.com"
 
-  val mxDnsName: String = "@"
-  val caaDnsName: String = "@"
+  // Apex DNS name. SPF, verification TXT, MX, and CAA all use this.
+  // SPF and verification TXT used to send the zone domain. Their Pulumi names changed,
+  // and legacyApexTxtPulumiName is the alias that adopts the old resources.
+  val apexDnsName: String = "@"
+  val mxDnsName: String = apexDnsName
+  val caaDnsName: String = apexDnsName
   val dkimDnsName: String = "google._domainkey"
   val dmarcDnsName: String = "_dmarc"
 
@@ -26,7 +30,7 @@ private[besom] object Names:
     s"dnsRecord:$domain-$typ-$name"
 
   // Second record that shares type and DNS name. Apex verification TXT uses this,
-  // so SPF keeps the 3-arg name dnsRecord:<zone>-TXT-<apex>.
+  // so SPF keeps the 3-arg name dnsRecord:<zone>-TXT-@.
   inline def dnsRecordPulumiName(domain: String, typ: String, name: String, suffix: String): String =
     s"dnsRecord:$domain-$typ-$name-$suffix"
 
@@ -79,7 +83,9 @@ private[besom] object Names:
     replaceCname: Boolean,
     priority: Option[Double] = None,
     // Extra apex TXT only. None keeps dnsRecord:<zone>-<type>-<name>, which SPF already uses.
-    pulumiSuffix: Option[String] = None
+    pulumiSuffix: Option[String] = None,
+    // Previous logical name, when this record's Pulumi name changed. None means no alias.
+    pulumiAlias: Option[String] = None
   ) derives CanEqual
 
   private val orangeCloudA: String = "192.0.2.1"
@@ -115,10 +121,8 @@ private[besom] object Names:
       case ApexMode.Ordinary => None
 
   // Alias and Google origin are "on". An ordinary zone is "on" only when alwaysUseHttps is set.
-  // Ordinary without that flag is "off", proxied or not. Omitting the setting left a previous "on" in place.
-  // `proxied` stays in the signature so callers still pass it. It does not choose the value.
+  // Ordinary without that flag is "off". Omitting the setting left a previous "on" in place.
   def httpsSetting(
-    @scala.annotation.unused proxied: Boolean,
     alwaysUseHttps: Boolean,
     mode: ApexMode
   ): String =
@@ -154,6 +158,13 @@ private[besom] object Names:
     ZoneStep.Caa
   )
 
+  // Zone is not a registration step. DnsZone's match calls this so the throw is testable
+  // without a Context. The message names when the zone resource actually registers.
+  def zoneRegistersInClassBody: Nothing =
+    throw IllegalStateException(
+      "zone registers in the DnsZone class body, during dnsZones(), before resources runs"
+    )
+
   // Cloudflare stores TXT content with the surrounding quotes.
   // SPF and DMARC use this. Verification callers pass the raw value and this wraps it.
   // DKIM is the exception: the caller already included the quotes.
@@ -161,7 +172,7 @@ private[besom] object Names:
 
   // Identity of an extra apex TXT. First 8 hex chars of SHA-256 over the raw UTF-8 value,
   // not the quoted content. The same value is the same resource; callers pass distinct values.
-  // SPF stays on dnsRecord:<zone>-TXT-<apex>. This id is the suffix that avoids that name.
+  // SPF stays on dnsRecord:<zone>-TXT-@. This id is the suffix that avoids that name.
   def verificationId(value: String): String =
     val digest = java.security.MessageDigest.getInstance("SHA-256")
     val bytes = digest.digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8))
@@ -182,13 +193,18 @@ private[besom] object Names:
     dkim: Option[String],
     verifications: Seq[String] = Seq.empty
   ): Seq[RecordSpec] =
+    val spfAlias = Some(legacyApexTxtPulumiName(domain))
     val mail: Seq[RecordSpec] = dkim.fold(
       Seq(
-        RecordSpec("TXT", domain, spfRefuse, proxied = false, replaceCname = false),
+        RecordSpec(
+          "TXT", apexDnsName, spfRefuse, proxied = false, replaceCname = false, pulumiAlias = spfAlias
+        ),
         RecordSpec("TXT", dmarcDnsName, dmarcReject, proxied = false, replaceCname = false)
       )
     )(content => Seq(
-      RecordSpec("TXT", domain, spfGoogle, proxied = false, replaceCname = false),
+      RecordSpec(
+        "TXT", apexDnsName, spfGoogle, proxied = false, replaceCname = false, pulumiAlias = spfAlias
+      ),
       RecordSpec("TXT", dkimDnsName, content, proxied = false, replaceCname = false),
       RecordSpec("MX", mxDnsName, mxTarget, proxied = false, replaceCname = false, priority = Some(1)),
       RecordSpec("TXT", dmarcDnsName, dmarcNone, proxied = false, replaceCname = false)
@@ -197,14 +213,26 @@ private[besom] object Names:
     else mail ++ verifications.map(verificationRecord(domain, _))
 
   private def verificationRecord(domain: String, value: String): RecordSpec =
+    val id = verificationId(value)
     RecordSpec(
       "TXT",
-      domain,
+      apexDnsName,
       quoteTxt(value),
       proxied = false,
       replaceCname = false,
-      pulumiSuffix = Some(verificationId(value))
+      pulumiSuffix = Some(id),
+      pulumiAlias = Some(legacyApexTxtPulumiName(domain, id))
     )
+
+  // Logical name of an apex TXT from when its DNS name was the zone domain.
+  // SPF is dnsRecord:<zone>-TXT-<zone>. A verification adds -<id>.
+  // The resource name is now dnsRecord:<zone>-TXT-@[-<id>]. Keep this until every stack
+  // has applied the alias. Deleting it in the same change replaces the records.
+  def legacyApexTxtPulumiName(domain: String): String =
+    dnsRecordPulumiName(domain, "TXT", domain)
+
+  def legacyApexTxtPulumiName(domain: String, suffix: String): String =
+    dnsRecordPulumiName(domain, "TXT", domain, suffix)
 
   val alwaysUseHttpsSettingId: String = "always_use_https"
   val minTlsSettingId: String = "min_tls_version"
@@ -275,6 +303,15 @@ private[besom] object Names:
 
   inline def groupMembershipName(groupEmail: String, userResourceName: String): String =
     s"group:$groupEmail/$userResourceName"
+
+  // MEMBER, plus OWNER and MANAGER when those flags are set. Group maps each name to a role arg.
+  def groupMembershipRoles(owner: Boolean, manager: Boolean): List[String] =
+    List("MEMBER") ++
+      (if owner then List("OWNER") else Nil) ++
+      (if manager then List("MANAGER") else Nil)
+
+  val objectViewerRole: String = "storage.objectViewer"
+  val objectAdminRole: String = "storage.objectAdmin"
 
   def userResourceName(localPart: String, domain: String): String =
     s"user:${mailbox(localPart, domain)}"
@@ -430,8 +467,18 @@ private[besom] object Names:
   // Pulumi config namespace googleOAuth. One name per Google OAuth web client.
   // Keys are `<name>ClientId` and `<name>ClientSecret`, set with
   // `pulumi config set --secret googleOAuth:<name>ClientId`.
-  // The namespace literal is repeated at Config("googleOAuth"). NonEmptyString rejects a val there.
-  val googleOAuthNamespace: String = "googleOAuth"
+  // Inline so Config sees a constant. NonEmptyString rejects a runtime val, as CustomResourceOptions does.
+  inline val googleOAuthNamespace = "googleOAuth"
+
+  // Besom's missing-key ConfigError starts with this. Any other message stays the original failure.
+  val googleOAuthMissingConfigPrefix: String = "Missing required configuration variable"
+
+  // Some(replacement message) only for that missing-key prefix. None leaves the failure as it is.
+  def googleOAuthMappedFailure(fullKey: String, message: String | Null): Option[String] =
+    if message != null && message.startsWith(googleOAuthMissingConfigPrefix) then
+      Some(googleOAuthMissingSecret(fullKey))
+    else
+      None
 
   def googleOAuthClientIdKey(name: String): String =
     s"${requireGoogleOAuthClientName(name)}ClientId"

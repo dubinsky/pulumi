@@ -14,7 +14,7 @@ final class ServiceAccountKey(
 )(using ctx: Context) extends WithResources:
 
   // Register these during preview. A for-comprehension would wait for the account name and the
-  // preview would not show the key. gcpServiceAccountKeyOptions passes these as dependsOn, so the
+  // preview would not show the key. ResourceOptions.gcpServiceAccountKey passes these as dependsOn, so the
   // key is still created after key admin is granted.
   private val keyAdminMembers: Seq[Output[IamMember]] =
     keyAdmins.map { (label, admin) =>
@@ -23,14 +23,14 @@ final class ServiceAccountKey(
         member = admin.flatMap(_.member),
         // Full role id. Names.iamRole would prepend roles/ again.
         role = "roles/iam.serviceAccountKeyAdmin"
-      ), gcpResourceOptions())
+      ), ResourceOptions.gcp())
     }
 
   val key: Output[Key] =
     Key(Names.serviceAccountKeyName(accountPulumiName), KeyArgs(
       serviceAccountId = account.flatMap(_.name),
       privateKeyType = "TYPE_GOOGLE_CREDENTIALS_FILE"
-    ), gcpServiceAccountKeyOptions(keyAdminMembers))
+    ), ResourceOptions.gcpServiceAccountKey(keyAdminMembers))
 
   // privateKey is a provider secret. Output.secret keeps the decoded JSON secret
   // if that flag were ever dropped. The export grokBotKey forces this map.
@@ -38,4 +38,4 @@ final class ServiceAccountKey(
   val credentials: Output[String] =
     key.flatMap(_.privateKey).map(ServiceAccountCredentials.json).flatMap(json => Output.secret(json))
 
-  override lazy val resources: Seq[Output[?]] = keyAdminMembers :+ key :+ credentials
+  override protected def build(): Seq[Output[?]] = keyAdminMembers :+ key :+ credentials
