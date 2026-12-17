@@ -14,7 +14,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - change: the sample drops the retired Sonatype snapshots repository and `mavenLocal()`. The Terraform sample and `README-terraform.adoc` are removed.
 - chore: CI `push` runs on `master` only, so a pull-request branch is not built twice.
 - Apply plugin id `org.podval.tools.scala` 2.5.0.
-- Pin org.podval.tools.scalajs 2.5.0.
+- change: `WithResources` is an abstract class. `resources` is a final lazy val of `build()`, so a second read does not register another URN.
+- change: apex SPF and verification TXT use the DNS name `@`. Each keeps a Pulumi alias of its previous logical name (`dnsRecord:<zone>-TXT-<zone>` and `dnsRecord:<zone>-TXT-<zone>-<id>`).
+- change: provider resource options live on `ResourceOptions`.
+- change: `Group` parameters are `(owners, managers, members, organizationRoles)`. `managers` still defaults to empty.
+- change: `DnsZone` is a final class.
+- change: the `terraform` service account description is "Service Account for Pulumi". The account id stays `terraform`.
+- chore: the devcontainer image is Java 25.
 - chore: dependency updates
 
 ## [0.7.0] - 2026-12-08

@@ -47,7 +47,7 @@ final class SelfHostedAccess(
         }
       ))
     ),
-    cloudflareResourceOptions()
+    ResourceOptions.cloudflare()
   )
 
-  override lazy val resources: Seq[Output[?]] = Seq(application)
+  override protected def build(): Seq[Output[?]] = Seq(application)

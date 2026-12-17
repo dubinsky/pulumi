@@ -65,7 +65,7 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(ruleDescription == "alias.test, www.alias.test -> www.example.test")
     assert(rulesetDescription == "alias.test -> www.example.test")
     assert(Names.rulesetDescription(Some(rulesetDescription), None) == "alias.test -> www.example.test")
-    assert(Names.httpsSetting(proxied = false, alwaysUseHttps = false, mode) == "on")
+    assert(Names.httpsSetting(alwaysUseHttps = false, mode) == "on")
     assert(Names.apexAndWwwRecords(domain, to, proxied = false, mode) == Seq(
       Names.RecordSpec("A", "@", "192.0.2.1", proxied = true, replaceCname = true),
       Names.RecordSpec("A", "www", "192.0.2.1", proxied = true, replaceCname = true)
@@ -121,7 +121,7 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.googleHostedCname == "ghs.googlehosted.com")
     val mode = Names.apexMode(alias = false, www = "ghs.googlehosted.com")
     assert(mode == ApexMode.GoogleOrigin)
-    assert(Names.httpsSetting(proxied = false, alwaysUseHttps = false, mode) == "on")
+    assert(Names.httpsSetting(alwaysUseHttps = false, mode) == "on")
     assert(Names.apexAndWwwRecords("sample.test", "ghs.googlehosted.com", proxied = false, mode) == Seq(
       Names.RecordSpec("A", "@", "192.0.2.1", proxied = true, replaceCname = true),
       Names.RecordSpec("CNAME", "www", "ghs.googlehosted.com", proxied = false, replaceCname = false)
@@ -147,8 +147,8 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.bucketCname == "c.storage.googleapis.com")
     val podvalMode = Names.apexMode(alias = false, www = "site.example.test")
     assert(podvalMode == ApexMode.Ordinary)
-    assert(Names.httpsSetting(proxied = true, alwaysUseHttps = true, podvalMode) == "on")
-    assert(Names.httpsSetting(proxied = true, alwaysUseHttps = false, podvalMode) == "off")
+    assert(Names.httpsSetting(alwaysUseHttps = true, podvalMode) == "on")
+    assert(Names.httpsSetting(alwaysUseHttps = false, podvalMode) == "off")
     assert(Names.apexAndWwwRecords("example.test", "site.example.test", proxied = true, podvalMode) == Seq(
       Names.RecordSpec("CNAME", "@", "www.example.test", proxied = true, replaceCname = false),
       Names.RecordSpec("CNAME", "www", "site.example.test", proxied = true, replaceCname = false)
@@ -200,8 +200,7 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.apexMode(alias = false, www = "ghs.google.com") == ApexMode.Ordinary)
     val blogAsWww = Names.apexMode(alias = false, www = "blog.example.test.ghs.googlehosted.com")
     assert(blogAsWww == ApexMode.Ordinary)
-    assert(Names.httpsSetting(proxied = true, alwaysUseHttps = false, blogAsWww) == "off")
-    assert(Names.httpsSetting(proxied = false, alwaysUseHttps = false, blogAsWww) == "off")
+    assert(Names.httpsSetting(alwaysUseHttps = false, blogAsWww) == "off")
     assert(Names.apexAndWwwRecords(
       "sample.test",
       "blog.example.test.ghs.googlehosted.com",
@@ -308,12 +307,19 @@ final class LogicalNamesTest extends AnyFunSuite:
     ))
     assert(!Names.registrationOrder.contains(Zone))
     assert(Names.returnedOrder.head == Zone)
+    val zoneStep = intercept[IllegalStateException](Names.zoneRegistersInClassBody)
+    assert(zoneStep.getMessage ==
+      "zone registers in the DnsZone class body, during dnsZones(), before resources runs")
     assert(Names.returnedOrder.filter(_ != Zone).toSet == Names.registrationOrder.toSet)
 
   test("mail: DKIM zones keep the caller text; the others refuse spoofing"):
     val caller = """"v=DKIM1; k=rsa; p=abc" "def""""
     assert(Names.mailRecords("example.test", Some(caller)) == Seq(
-      Names.RecordSpec("TXT", "example.test", """"v=spf1 include:_spf.google.com ~all"""", proxied = false, replaceCname = false),
+      Names.RecordSpec(
+        "TXT", "@", """"v=spf1 include:_spf.google.com ~all"""",
+        proxied = false, replaceCname = false,
+        pulumiAlias = Some("dnsRecord:example.test-TXT-example.test")
+      ),
       Names.RecordSpec("TXT", "google._domainkey", caller, proxied = false, replaceCname = false),
       Names.RecordSpec("MX", "@", "smtp.google.com", proxied = false, replaceCname = false, priority = Some(1)),
       Names.RecordSpec("TXT", "_dmarc", """"v=DMARC1; p=none"""", proxied = false, replaceCname = false)
@@ -321,13 +327,17 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.mailRecords("other.test", Some(caller))(1).content == caller)
     assert(Names.mailRecords("sample.test", Some(caller))(1).content == caller)
     val refused = Seq(
-      Names.RecordSpec("TXT", "alias.test", """"v=spf1 -all"""", proxied = false, replaceCname = false),
+      Names.RecordSpec(
+        "TXT", "@", """"v=spf1 -all"""",
+        proxied = false, replaceCname = false,
+        pulumiAlias = Some("dnsRecord:alias.test-TXT-alias.test")
+      ),
       Names.RecordSpec("TXT", "_dmarc", """"v=DMARC1; p=reject"""", proxied = false, replaceCname = false)
     )
     assert(Names.mailRecords("alias.test", None) == refused)
     assert(Names.mailRecords("worlds.test", None).map(_.content) == refused.map(_.content))
     assert(Names.mailRecords("archive.test", None).map(_.content) == refused.map(_.content))
-    assert(Names.mailRecords("books.test", None).map(_.name) == Seq("books.test", "_dmarc"))
+    assert(Names.mailRecords("books.test", None).map(_.name) == Seq("@", "_dmarc"))
 
   test("no verifications leaves mail records identical"):
     val caller = """"v=DKIM1; k=rsa; p=abc" "def""""
@@ -358,30 +368,38 @@ final class LogicalNamesTest extends AnyFunSuite:
     val spf = withVerification.head
     assert(spf == Names.RecordSpec(
       "TXT",
-      domain,
+      "@",
       """"v=spf1 include:_spf.google.com ~all"""",
       proxied = false,
-      replaceCname = false
+      replaceCname = false,
+      pulumiAlias = Some("dnsRecord:sample.test-TXT-sample.test")
     ))
     assert(spf.pulumiSuffix.isEmpty)
-    assert(Names.dnsRecordPulumiName(domain, spf.typ, spf.name) == "dnsRecord:sample.test-TXT-sample.test")
+    assert(spf.name == Names.apexDnsName)
+    // record's unsuffixed branch calls the 3-arg dnsRecordPulumiName. The alias is the old name.
+    assert(Names.dnsRecordPulumiName(domain, spf.typ, spf.name) == "dnsRecord:sample.test-TXT-@")
+    assert(spf.pulumiAlias == Some(Names.legacyApexTxtPulumiName(domain)))
+    assert(Names.legacyApexTxtPulumiName(domain) == "dnsRecord:sample.test-TXT-sample.test")
     val verification = withVerification.last
     assert(verification == Names.RecordSpec(
       "TXT",
-      domain,
+      "@",
       """"google-site-verification=synthetic-token"""",
       proxied = false,
       replaceCname = false,
-      pulumiSuffix = Some(id)
+      pulumiSuffix = Some(id),
+      pulumiAlias = Some("dnsRecord:sample.test-TXT-sample.test-76a53435")
     ))
     // record's suffix branch calls the 4-arg dnsRecordPulumiName. The 3-arg form stays SPF.
     assert(Names.dnsRecordPulumiName(domain, verification.typ, verification.name, id) ==
-      "dnsRecord:sample.test-TXT-sample.test-76a53435")
+      "dnsRecord:sample.test-TXT-@-76a53435")
+    assert(verification.pulumiAlias == Some(Names.legacyApexTxtPulumiName(domain, id)))
+    assert(Names.legacyApexTxtPulumiName(domain, id) == "dnsRecord:sample.test-TXT-sample.test-76a53435")
     assert(Names.dnsRecordPulumiName(domain, verification.typ, verification.name, id) !=
       Names.dnsRecordPulumiName(domain, spf.typ, spf.name))
-    assert(Names.dnsRecordPulumiName("example.test", "TXT", "example.test", id) ==
+    assert(Names.legacyApexTxtPulumiName("example.test", id) ==
       "dnsRecord:example.test-TXT-example.test-76a53435")
-    assert(Names.dnsRecordPulumiName("other.test", "TXT", "other.test", id) ==
+    assert(Names.legacyApexTxtPulumiName("other.test", id) ==
       "dnsRecord:other.test-TXT-other.test-76a53435")
     val other = "google-site-verification=other-token"
     assert(Names.verificationId(other) != id)
@@ -397,19 +415,23 @@ final class LogicalNamesTest extends AnyFunSuite:
     val refused = Names.mailRecords(domain, None)
     val withVerification = Names.mailRecords(domain, None, Seq(token))
     assert(withVerification.dropRight(1) == refused)
-    assert(refused.map(_.name) == Seq(domain, "_dmarc"))
+    assert(refused.map(_.name) == Seq("@", "_dmarc"))
+    assert(refused.head.pulumiAlias == Some(Names.legacyApexTxtPulumiName(domain)))
     assert(refused.map(_.content) == Seq(""""v=spf1 -all"""", """"v=DMARC1; p=reject""""))
     val verification = withVerification.last
-    assert(verification.name == domain)
+    assert(verification.name == "@")
     assert(verification.typ == "TXT")
     assert(verification.content == """"google-site-verification=synthetic-token"""")
     assert(verification.proxied == false)
     assert(verification.replaceCname == false)
     assert(verification.pulumiSuffix == Some("76a53435"))
-    assert(Names.dnsRecordPulumiName(domain, "TXT", domain, "76a53435") ==
+    assert(verification.pulumiAlias == Some("dnsRecord:worlds.test-TXT-worlds.test-76a53435"))
+    assert(Names.dnsRecordPulumiName(domain, "TXT", "@", "76a53435") ==
+      "dnsRecord:worlds.test-TXT-@-76a53435")
+    assert(Names.legacyApexTxtPulumiName(domain, "76a53435") ==
       "dnsRecord:worlds.test-TXT-worlds.test-76a53435")
-    assert(Names.dnsRecordPulumiName(domain, "TXT", domain, "76a53435") !=
-      Names.dnsRecordPulumiName(domain, "TXT", domain))
+    assert(Names.legacyApexTxtPulumiName(domain, "76a53435") !=
+      Names.dnsRecordPulumiName(domain, "TXT", "@"))
 
   test("every zone: min TLS 1.2, DNSSEC active, CAA flags 0 and ttl 1"):
     assert(Names.minTlsSettingId == "min_tls_version")
@@ -507,6 +529,14 @@ final class LogicalNamesTest extends AnyFunSuite:
       (alan, false, true),
       (grace, false, false)
     ))
+    assert(Names.groupMembershipRoles(owner = false, manager = false) == List("MEMBER"))
+    assert(Names.groupMembershipRoles(owner = true, manager = false) == List("MEMBER", "OWNER"))
+    assert(Names.groupMembershipRoles(owner = false, manager = true) == List("MEMBER", "MANAGER"))
+    assert(Names.groupMembershipRoles(owner = true, manager = true) == List("MEMBER", "OWNER", "MANAGER"))
+    assert(Names.objectViewerRole == "storage.objectViewer")
+    assert(Names.objectAdminRole == "storage.objectAdmin")
+    assert(DnsZone.GOOGLEHOSTED == Names.googleHostedCname)
+    assert(DnsZone.BUCKET == Names.bucketCname)
 
   private def assertExtra(domain: String, name: String, target: String, pulumiName: String): Unit =
     val spec = Names.extraCname(name, target)

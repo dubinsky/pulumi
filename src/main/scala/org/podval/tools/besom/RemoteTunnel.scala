@@ -1,18 +1,11 @@
 package org.podval.tools.besom
 
-import besom.{Context, CustomResourceOptions, Output}
+import besom.{Context, Output}
 import besom.api.cloudflare.{DnsRecord, ZeroTrustTunnelCloudflared, ZeroTrustTunnelCloudflaredArgs,
   ZeroTrustTunnelCloudflaredConfig, ZeroTrustTunnelCloudflaredConfigArgs}
 import besom.api.cloudflare.inputs.{ZeroTrustTunnelCloudflaredConfigConfigArgs,
   ZeroTrustTunnelCloudflaredConfigConfigIngressArgs, ZeroTrustTunnelCloudflaredConfigConfigIngressOriginRequestArgs}
 import besom.api.random.{RandomBytes, RandomBytesArgs}
-
-// besom-random. PluginVersions.random is an inline val. Besom rejects a runtime val
-// in CustomResourceOptions. Same pin as the other providers.
-def randomResourceOptions: CustomResourceOptions =
-  CustomResourceOptions(
-    version = PluginVersions.random
-  )
 
 // Remotely-managed tunnel. configSrc is cloudflare, so ingress is stored at Cloudflare
 // and cloudflared in the homelab does not use a local YAML. The tunnel secret is 32
@@ -42,7 +35,7 @@ final class RemoteTunnel(
   private val secretBytes: Output[RandomBytes] = RandomBytes(
     Names.tunnelSecretPulumiName(name),
     RandomBytesArgs(length = Names.tunnelSecretBytes),
-    randomResourceOptions
+    ResourceOptions.random()
   )
 
   val tunnel: Output[ZeroTrustTunnelCloudflared] = ZeroTrustTunnelCloudflared(
@@ -53,7 +46,7 @@ final class RemoteTunnel(
       configSrc = Names.remoteTunnelConfigSrc,
       tunnelSecret = secretBytes.base64
     ),
-    cloudflareResourceOptions()
+    ResourceOptions.cloudflare()
   )
 
   // Direct call, not inside flatMap, so preview registers the config. tunnel.id is an Input.
@@ -66,7 +59,7 @@ final class RemoteTunnel(
         ingresses = ingress.map(ingressArgs)
       )
     ),
-    cloudflareResourceOptions()
+    ResourceOptions.cloudflare()
   )
 
   private val cname: Output[DnsRecord] =
@@ -81,7 +74,7 @@ final class RemoteTunnel(
       }
     }.flatMap(value => Output.secret(value))
 
-  override lazy val resources: Seq[Output[?]] = Seq(secretBytes, tunnel, config, cname, token)
+  override protected def build(): Seq[Output[?]] = Seq(secretBytes, tunnel, config, cname, token)
 
   private def ingressArgs(
     rule: Names.TunnelIngressRule

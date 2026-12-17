@@ -23,10 +23,10 @@ final class ServiceAccount(
         accountId = id,
         displayName = displayName,
         description = description
-      ), gcpResourceOptions())
+      ), ResourceOptions.gcp())
     yield result
 
-  override lazy val resources: Seq[Output[?]] =
+  override protected def build(): Seq[Output[?]] =
     Seq(account) ++ WithResources(Seq(
       OrganizationIam(account, organizationRoles),
       ProjectIam(project, account, projectRoles)

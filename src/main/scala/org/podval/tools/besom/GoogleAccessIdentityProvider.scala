@@ -29,11 +29,11 @@ final class GoogleAccessIdentityProvider(
         clientSecret = clientSecret
       )
     ),
-    cloudflareResourceOptions()
+    ResourceOptions.cloudflare()
   )
 
   // UUID, or the last segment when the provider id is the import form. SelfHostedAccess
   // puts this in allowedIdps.
   val id: Output[String] = provider.id.map(Names.cloudflareUuid)
 
-  override lazy val resources: Seq[Output[?]] = Seq(provider)
+  override protected def build(): Seq[Output[?]] = Seq(provider)

@@ -3,10 +3,12 @@
 {
 	"name": "Java",
 	// Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
-	"image": "mcr.microsoft.com/devcontainers/java:1-21-bullseye",
+	"image": "mcr.microsoft.com/devcontainers/java:25-bookworm",
 
 	"features": {
-		"ghcr.io/devcontainers/features/java:1": {}
+		"ghcr.io/devcontainers/features/java:1": {
+			"version": "25"
+		}
 	},
 
 	// Use 'forwardPorts' to make a list of ports inside the container available locally.

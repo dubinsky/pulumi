@@ -34,9 +34,9 @@ import besom.{Config, Context, NonEmptyString, Output}
 // Names.googleOAuthClientIdKey checks that before any config read.
 final class GoogleOAuthClient(name: String)(using Context):
 
-  // Literal namespace. Names.googleOAuthNamespace is the same text. NonEmptyString
-  // rejects a val here, the same way CustomResourceOptions rejects one.
-  private val config: Output[Config] = Config("googleOAuth")
+  // Inline namespace. NonEmptyString rejects a runtime val here, the same way
+  // CustomResourceOptions rejects one. Names.googleOAuthNamespace is that constant.
+  private val config: Output[Config] = Config(Names.googleOAuthNamespace)
 
   val clientId: Output[String] = secret(Names.googleOAuthClientIdKey(name))
   val clientSecret: Output[String] = secret(Names.googleOAuthClientSecretKey(name))
@@ -51,10 +51,10 @@ final class GoogleOAuthClient(name: String)(using Context):
     config
       .requireString(nes)
       .recoverWith {
-        case error: besom.internal.ConfigError
-          if error.getMessage != null &&
-            error.getMessage.startsWith("Missing required configuration variable") =>
-          Output.fail(IllegalArgumentException(Names.googleOAuthMissingSecret(fullKey)))
+        case error: besom.internal.ConfigError =>
+          Names.googleOAuthMappedFailure(fullKey, error.getMessage) match
+            case Some(message) => Output.fail(IllegalArgumentException(message))
+            case None => Output.fail(error)
         case other =>
           Output.fail(other)
       }

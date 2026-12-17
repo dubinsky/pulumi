@@ -30,7 +30,7 @@ object DnsZone:
   * `DnsZone.BUCKET` (`c.storage.googleapis.com`) is a CNAME target for website buckets, not an apex mode.
   * `verifications` are extra apex TXT values. The library quotes them. Default empty.
   */
-class DnsZone(
+final class DnsZone(
   val domain: String,
   www: String,
   cnames: Seq[(String, String)] = Seq.empty,
@@ -63,7 +63,7 @@ class DnsZone(
       account = ZoneAccountArgs(id = cloudFlare.accountId),
       name = domain
     ),
-    opts = cloudflareResourceOptions()
+    opts = ResourceOptions.cloudflare()
   )
 
   private val zoneId: Output[ResourceId] = zone.id
@@ -75,7 +75,7 @@ class DnsZone(
   // method returns. They are not the same constraint. zone is only in the returned Seq:
   // Zone(...) already ran in the class body, during dnsZones(). Building along returnedOrder
   // would register the children at the wrong time.
-  final override lazy val resources: Seq[Output[?]] = {
+  override protected def build(): Seq[Output[?]] = {
     // Alias, then www == GOOGLEHOSTED. Records, the host redirect, and Always Use HTTPS share this value.
     // It registers nothing, so it is not a step in registrationOrder.
     val mode: ApexMode = Names.apexMode(alias, www)
@@ -108,7 +108,7 @@ class DnsZone(
       case ZoneStep.AlwaysHttps =>
         Seq(zoneSetting(
           Names.alwaysUseHttpsSettingId,
-          Names.httpsSetting(proxied, alwaysUseHttps, mode)
+          Names.httpsSetting(alwaysUseHttps, mode)
         ))
 
       case ZoneStep.MinTls =>
@@ -118,7 +118,7 @@ class DnsZone(
         Seq(ZoneDnssec(
           name = Names.zoneDnssecPulumiName(domain),
           args = ZoneDnssecArgs(zoneId = zoneId, status = Names.dnssecStatus),
-          opts = cloudflareResourceOptions()
+          opts = ResourceOptions.cloudflare()
         ))
 
       case ZoneStep.Caa =>
@@ -144,9 +144,7 @@ class DnsZone(
           Seq(redirectRuleset(redirectRules, description))
 
       case ZoneStep.Zone =>
-        throw IllegalStateException(
-          "zone registers in the DnsZone class body, during dnsZones(), before resources runs"
-        )
+        Names.zoneRegistersInClassBody
 
     val constructed: Map[ZoneStep, Seq[Output[?]]] =
       Names.registrationOrder.map(step => step -> outputs(step)).toMap
@@ -186,7 +184,7 @@ class DnsZone(
       phase = Names.rulesetPhase,
       rules = rules
     ),
-    cloudflareResourceOptions(Names.ignoreRulesetName)
+    ResourceOptions.cloudflare(Names.ignoreRulesetName)
   )
 
   private def pathRedirectRule(redirect: DnsZone.PathRedirect): RulesetRuleArgs =
@@ -213,7 +211,7 @@ class DnsZone(
         settingId = settingId,
         value = JsString(value)
       ),
-      opts = cloudflareResourceOptions()
+      opts = ResourceOptions.cloudflare()
     )
 
   private def caaRecord(tag: String, ca: String): Output[DnsRecord] =
@@ -226,7 +224,7 @@ class DnsZone(
         data = DnsRecordDataArgs(flags = JsNumber(Names.caaFlags), tag = tag, value = ca),
         ttl = Names.cloudflareAutomaticTtl
       ),
-      opts = cloudflareResourceOptions()
+      opts = ResourceOptions.cloudflare()
     )
 
   /** Orange-cloud CNAME. Constructor `cnames` stay DNS-only.
@@ -245,7 +243,7 @@ class DnsZone(
         proxied = true,
         ttl = Names.cloudflareAutomaticTtl
       ),
-      opts = cloudflareResourceOptions()
+      opts = ResourceOptions.cloudflare()
     )
 
   private def record(spec: Names.RecordSpec): Output[DnsRecord] =
@@ -254,10 +252,10 @@ class DnsZone(
       spec.name,
       spec.content,
       proxied = spec.proxied,
-      ttl = Names.cloudflareAutomaticTtl,
       priority = spec.priority,
       replaceCname = spec.replaceCname,
-      pulumiSuffix = spec.pulumiSuffix
+      pulumiSuffix = spec.pulumiSuffix,
+      pulumiAlias = spec.pulumiAlias
     )
 
   private def record(
@@ -265,10 +263,10 @@ class DnsZone(
     name: String,
     content: String,
     proxied: Boolean = false,
-    ttl: Double = Names.cloudflareAutomaticTtl,
     priority: Option[Double] = None,
     replaceCname: Boolean = false,
-    pulumiSuffix: Option[String] = None
+    pulumiSuffix: Option[String] = None,
+    pulumiAlias: Option[String] = None
   ): Output[DnsRecord] =
     val args: DnsRecordArgs = DnsRecordArgs(
       zoneId = zoneId,
@@ -276,31 +274,35 @@ class DnsZone(
       name = name,
       content = content,
       proxied = proxied,
-      ttl = ttl,
+      ttl = Names.cloudflareAutomaticTtl,
       priority = priority
     )
-    // Alias and deleteBeforeReplace live in cloudflareReplaceCnameOptions. Google-origin www
-    // is replaceCname = false and stays on cloudflareResourceOptions, with no alias.
-    // Each branch calls its own inline name. Besom rejects a shared call as a resource name.
-    // Tests call replaceCnamePulumiName or dnsRecordPulumiName and do not copy this match.
+    // replaceCname carries deleteBeforeReplace: a CNAME becomes an A. Google-origin www
+    // is replaceCname = false. An apex TXT alias adopts the old logical name and does not
+    // delete before replace. Each branch calls its own inline name. Besom rejects a shared
+    // call as a resource name. Tests call replaceCnamePulumiName, dnsRecordPulumiName, and
+    // legacyApexTxtPulumiName and do not copy this match.
     // pulumiSuffix is the extra apex TXT. It is not replaceCname. The unsuffixed name would
     // collide with SPF, so that branch stays on the 3-arg dnsRecordPulumiName.
+    val adopted = pulumiAlias match
+      case Some(alias) => ResourceOptions.cloudflareAlias(alias)
+      case None => ResourceOptions.cloudflare()
     if replaceCname then
       DnsRecord(
         name = Names.replaceCnamePulumiName(domain, name),
         args = args,
-        opts = cloudflareReplaceCnameOptions(Names.replaceCnameAlias(domain, name))
+        opts = ResourceOptions.cloudflareReplaceCname(Names.replaceCnameAlias(domain, name))
       )
     else pulumiSuffix match
       case Some(suffix) =>
         DnsRecord(
           name = Names.dnsRecordPulumiName(domain, typ, name, suffix),
           args = args,
-          opts = cloudflareResourceOptions()
+          opts = adopted
         )
       case None =>
         DnsRecord(
           name = Names.dnsRecordPulumiName(domain, typ, name),
           args = args,
-          opts = cloudflareResourceOptions()
+          opts = adopted
         )
