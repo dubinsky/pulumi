@@ -58,8 +58,16 @@ private[besom] object Names:
   def hostRedirectTargetExpression(to: String): String =
     s"""concat("https://$to", http.request.uri.path)"""
 
-  def pathMatchExpression(path: String): String =
-    s"""(http.request.uri.path eq "$path")"""
+  // Host disjunction is parenthesized. In the rules language `and` binds tighter than `or`.
+  def pathMatchExpression(hosts: Seq[String], path: String): String =
+    s"""(${hostMatchExpression(hosts)}) and (http.request.uri.path eq "$path")"""
+
+  // None is the zone apex and www. An empty list is not a redirect.
+  def pathRedirectHosts(domain: String, path: String, hosts: Option[Seq[String]]): Seq[String] =
+    val resolved = hosts.getOrElse(Seq(domain, s"www.$domain"))
+    if resolved.isEmpty then
+      throw IllegalArgumentException(s"path redirect $path in zone $domain has no hosts")
+    resolved
 
   def hostRuleDescription(hosts: Seq[String], to: String): String =
     s"${hosts.mkString(", ")} -> $to"
@@ -327,19 +335,37 @@ private[besom] object Names:
 
   // @ and www are the apex records. An extra CNAME on either label shares their Pulumi name,
   // or the replaceCname alias of an A record. Duplicate labels share one Pulumi name.
+  // _dmarc is a mail TXT on every zone. google._domainkey is a mail TXT when dkim is set.
+  // A CNAME cannot share that name. Labels are lowercase: DNS is case-insensitive, and the
+  // records this zone writes are lowercase. A mixed-case label is rejected, not rewritten.
   // Verification ids are the 8-hex suffix. The same id is the same TXT resource.
-  def rejectDuplicateCnames(domain: String, cnames: Seq[(String, String)]): Unit =
+  def rejectDuplicateCnames(domain: String, cnames: Seq[(String, String)], dkim: Boolean): Unit =
     val labels = cnames.map(_._1)
+    labels.foreach(rejectMixedCaseLabel(domain, _))
     val duplicated = labels.diff(labels.distinct).distinct
     if duplicated.nonEmpty then
       throw IllegalArgumentException(
         s"duplicate CNAME label ${duplicated.mkString(", ")} in zone $domain"
       )
-    val reserved = labels.distinct.filter(label => label == "@" || label == "www")
-    if reserved.nonEmpty then
+    val reservedApex = labels.distinct.filter(label => label == apexDnsName || label == "www")
+    if reservedApex.nonEmpty then
       throw IllegalArgumentException(
-        s"CNAME label ${reserved.mkString(", ")} is already used by the apex records in zone $domain"
+        s"CNAME label ${reservedApex.mkString(", ")} is already used by the apex records in zone $domain"
       )
+    val reservedMail = labels.distinct.filter(mailCnameLabels(dkim).contains)
+    if reservedMail.nonEmpty then
+      throw IllegalArgumentException(
+        s"CNAME label ${reservedMail.mkString(", ")} is already used by the mail records in zone $domain"
+      )
+
+  // _dmarc always. google._domainkey when the zone writes the DKIM TXT.
+  def mailCnameLabels(dkim: Boolean): Set[String] =
+    val dmarc = Set(dmarcDnsName)
+    if dkim then dmarc + dkimDnsName else dmarc
+
+  private def rejectMixedCaseLabel(domain: String, label: String): Unit =
+    if label != label.toLowerCase(java.util.Locale.ROOT) then
+      throw IllegalArgumentException(s"CNAME label $label is not lowercase in zone $domain")
 
   def rejectDuplicateVerifications(domain: String, verifications: Seq[String]): Unit =
     val ids = verifications.map(verificationId)
@@ -349,11 +375,13 @@ private[besom] object Names:
         s"duplicate verification id ${duplicated.mkString(", ")} in zone $domain"
       )
 
-  // Taken labels start as @, www, and the extra CNAMEs. proxiedCname claims the next host.
-  // A second claim of the same label is the same Pulumi name.
-  final class CnameClaims(domain: String, extra: Seq[String]):
-    private var taken: Set[String] = Set("@", "www") ++ extra
+  // Taken labels start as @, www, the mail labels this zone creates, and the extra CNAMEs.
+  // proxiedCname claims the next host. A second claim of the same label is the same Pulumi name.
+  final class CnameClaims(domain: String, extra: Seq[String], dkim: Boolean):
+    extra.foreach(rejectMixedCaseLabel(domain, _))
+    private var taken: Set[String] = Set(apexDnsName, "www") ++ mailCnameLabels(dkim) ++ extra
     def claim(host: String): Unit =
+      rejectMixedCaseLabel(domain, host)
       if taken.contains(host) then
         throw IllegalArgumentException(
           s"proxied CNAME label $host is already used in zone $domain"
@@ -470,16 +498,6 @@ private[besom] object Names:
   // Inline so Config sees a constant. NonEmptyString rejects a runtime val, as CustomResourceOptions does.
   inline val googleOAuthNamespace = "googleOAuth"
 
-  // Besom's missing-key ConfigError starts with this. Any other message stays the original failure.
-  val googleOAuthMissingConfigPrefix: String = "Missing required configuration variable"
-
-  // Some(replacement message) only for that missing-key prefix. None leaves the failure as it is.
-  def googleOAuthMappedFailure(fullKey: String, message: String | Null): Option[String] =
-    if message != null && message.startsWith(googleOAuthMissingConfigPrefix) then
-      Some(googleOAuthMissingSecret(fullKey))
-    else
-      None
-
   def googleOAuthClientIdKey(name: String): String =
     s"${requireGoogleOAuthClientName(name)}ClientId"
 
@@ -489,7 +507,6 @@ private[besom] object Names:
   def googleOAuthFullKey(key: String): String =
     s"$googleOAuthNamespace:$key"
 
-  // Besom's requireString names the bare key and suggests `pulumi config set <key>`.
   // fullKey is `googleOAuth:<name>ClientId` (or ClientSecret).
   def googleOAuthMissingSecret(fullKey: String): String =
     s"Missing required secret configuration '$fullKey'. Set it with `pulumi config set --secret $fullKey`."

@@ -24,10 +24,10 @@ import besom.{Config, Context, NonEmptyString, Output}
 // that flag was omitted, so a preview does not print them. The yaml is plaintext
 // unless --secret was used; the flag is required.
 //
-// Besom's requireString error names the bare key and suggests `pulumi config set <key>`,
-// which writes the project namespace, not googleOAuth. A missing key is ConfigError
-// whose message starts with "Missing required configuration variable". That failure is
-// replaced so the message names `googleOAuth:<name>ClientId`. Any other failure propagates.
+// getString returns None when the key is absent. That becomes the library error, which names
+// `googleOAuth:<name>ClientId` and `pulumi config set --secret`. A value that is present and
+// not a string stays Besom's decode error. Output.secret wraps the value: Besom's own secret
+// mark checks the bare key, and Pulumi stores the namespaced key, so the wrap redacts a preview.
 //
 // Pass clientId and clientSecret to GoogleAccessIdentityProvider, or export them
 // (additionalExports). Nothing is written to a file. The name must be non-empty;
@@ -48,14 +48,7 @@ final class GoogleOAuthClient(name: String)(using Context):
     val nes: NonEmptyString = NonEmptyString(key).getOrElse(
       throw IllegalArgumentException(s"Google OAuth config key is empty: $fullKey")
     )
-    config
-      .requireString(nes)
-      .recoverWith {
-        case error: besom.internal.ConfigError =>
-          Names.googleOAuthMappedFailure(fullKey, error.getMessage) match
-            case Some(message) => Output.fail(IllegalArgumentException(message))
-            case None => Output.fail(error)
-        case other =>
-          Output.fail(other)
-      }
-      .flatMap(value => Output.secret(value))
+    config.getString(nes).flatMap {
+      case Some(value) => Output.secret(value)
+      case None => Output.fail(IllegalArgumentException(Names.googleOAuthMissingSecret(fullKey)))
+    }

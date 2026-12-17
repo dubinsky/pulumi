@@ -46,7 +46,14 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.redirectPreserveQueryString == true)
 
   test("path redirect expression uses targetUrl value"):
-    assert(Names.pathMatchExpression("/book.pdf") == """(http.request.uri.path eq "/book.pdf")""")
+    assert(Names.pathMatchExpression(Seq("books.test", "www.books.test"), "/book.pdf") ==
+      """((http.host eq "books.test") or (http.host eq "www.books.test")) and (http.request.uri.path eq "/book.pdf")""")
+    assert(Names.pathRedirectHosts("books.test", "/book.pdf", None) == Seq("books.test", "www.books.test"))
+    assert(Names.pathRedirectHosts("books.test", "/book.pdf", Some(Seq("books.test"))) == Seq("books.test"))
+    val emptyHosts = intercept[IllegalArgumentException] {
+      Names.pathRedirectHosts("books.test", "/book.pdf", Some(Seq.empty))
+    }
+    assert(emptyHosts.getMessage == "path redirect /book.pdf in zone books.test has no hosts")
     assert(Names.pathRuleDescription("/book.pdf", "https://www.books.test/book/book.pdf") ==
       "/book.pdf -> https://www.books.test/book/book.pdf")
     assert(Names.redirectStatusCode == 301)
@@ -475,18 +482,69 @@ final class LogicalNamesTest extends AnyFunSuite:
 
   test("duplicate CNAME labels and apex labels fail before a zone is built"):
     val duplicate = intercept[IllegalArgumentException] {
-      Names.rejectDuplicateCnames("example.test", Seq("ha" -> "a.example.test", "ha" -> "b.example.test"))
+      Names.rejectDuplicateCnames("example.test", Seq("ha" -> "a.example.test", "ha" -> "b.example.test"), dkim = false)
     }
     assert(duplicate.getMessage == "duplicate CNAME label ha in zone example.test")
     val apex = intercept[IllegalArgumentException] {
-      Names.rejectDuplicateCnames("example.test", Seq("www" -> "site.example.test"))
+      Names.rejectDuplicateCnames("example.test", Seq("www" -> "site.example.test"), dkim = false)
     }
     assert(apex.getMessage == "CNAME label www is already used by the apex records in zone example.test")
     val at = intercept[IllegalArgumentException] {
-      Names.rejectDuplicateCnames("example.test", Seq("@" -> "site.example.test"))
+      Names.rejectDuplicateCnames("example.test", Seq("@" -> "site.example.test"), dkim = false)
     }
     assert(at.getMessage == "CNAME label @ is already used by the apex records in zone example.test")
-    Names.rejectDuplicateCnames("example.test", Seq("ha" -> "app.example.test"))
+    Names.rejectDuplicateCnames("example.test", Seq("ha" -> "app.example.test"), dkim = false)
+
+  test("mail labels and mixed-case CNAME labels fail before a zone is built"):
+    val dmarc = intercept[IllegalArgumentException] {
+      Names.rejectDuplicateCnames("example.test", Seq("_dmarc" -> "a.example.test"), dkim = false)
+    }
+    assert(dmarc.getMessage == "CNAME label _dmarc is already used by the mail records in zone example.test")
+    Names.rejectDuplicateCnames(
+      "example.test",
+      Seq("google._domainkey" -> "a.example.test"),
+      dkim = false
+    )
+    val dkimLabel = intercept[IllegalArgumentException] {
+      Names.rejectDuplicateCnames("example.test", Seq("google._domainkey" -> "a.example.test"), dkim = true)
+    }
+    assert(dkimLabel.getMessage ==
+      "CNAME label google._domainkey is already used by the mail records in zone example.test")
+    val mixed = intercept[IllegalArgumentException] {
+      Names.rejectDuplicateCnames(
+        "example.test",
+        Seq("Docs" -> "a.example.test", "docs" -> "b.example.test"),
+        dkim = false
+      )
+    }
+    assert(mixed.getMessage == "CNAME label Docs is not lowercase in zone example.test")
+    val www = intercept[IllegalArgumentException] {
+      Names.rejectDuplicateCnames("example.test", Seq("WWW" -> "site.example.test"), dkim = false)
+    }
+    assert(www.getMessage == "CNAME label WWW is not lowercase in zone example.test")
+    val dmarcCase = intercept[IllegalArgumentException] {
+      Names.rejectDuplicateCnames("example.test", Seq("_DMARC" -> "a.example.test"), dkim = false)
+    }
+    assert(dmarcCase.getMessage == "CNAME label _DMARC is not lowercase in zone example.test")
+    val dkimCase = intercept[IllegalArgumentException] {
+      Names.rejectDuplicateCnames("example.test", Seq("Google._Domainkey" -> "a.example.test"), dkim = true)
+    }
+    assert(dkimCase.getMessage == "CNAME label Google._Domainkey is not lowercase in zone example.test")
+
+    val claims = Names.CnameClaims("example.test", Seq("ha"), dkim = false)
+    val dmarcClaim = intercept[IllegalArgumentException](claims.claim("_dmarc"))
+    assert(dmarcClaim.getMessage == "proxied CNAME label _dmarc is already used in zone example.test")
+    claims.claim("google._domainkey")
+    val withDkim = Names.CnameClaims("example.test", Seq("ha"), dkim = true)
+    val dkimClaim = intercept[IllegalArgumentException](withDkim.claim("google._domainkey"))
+    assert(dkimClaim.getMessage ==
+      "proxied CNAME label google._domainkey is already used in zone example.test")
+    val mixedClaim = intercept[IllegalArgumentException](claims.claim("Gramps"))
+    assert(mixedClaim.getMessage == "CNAME label Gramps is not lowercase in zone example.test")
+    val extraMixed = intercept[IllegalArgumentException] {
+      Names.CnameClaims("example.test", Seq("Ha"), dkim = false)
+    }
+    assert(extraMixed.getMessage == "CNAME label Ha is not lowercase in zone example.test")
 
   test("identical verification ids fail and a proxied CNAME cannot reuse a label"):
     val token = "google-site-verification=synthetic-token"
@@ -495,7 +553,7 @@ final class LogicalNamesTest extends AnyFunSuite:
     }
     assert(duplicated.getMessage == "duplicate verification id 76a53435 in zone example.test")
     Names.rejectDuplicateVerifications("example.test", Seq(token, "google-site-verification=other"))
-    val claims = Names.CnameClaims("example.test", Seq("ha"))
+    val claims = Names.CnameClaims("example.test", Seq("ha"), dkim = false)
     val taken = intercept[IllegalArgumentException](claims.claim("ha"))
     assert(taken.getMessage == "proxied CNAME label ha is already used in zone example.test")
     val www = intercept[IllegalArgumentException](claims.claim("www"))

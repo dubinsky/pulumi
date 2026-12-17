@@ -10,7 +10,9 @@ abstract class Main(
   infraProjectName: String,
   stateBucketLocation: String,
   cloudFlareAccountId: String,
-  billingAccountDisplayName: String = "My Billing Account"
+  billingAccountDisplayName: String = "My Billing Account",
+  // None looks the account up by display name. Some is the billing account id.
+  billingAccountId: Option[String] = None
 ):
   final def main(args: Array[String]): Unit = Pulumi.run(mainDo)
 
@@ -18,6 +20,7 @@ abstract class Main(
     given gcp: Gcp = Gcp(
       domain = domain,
       billingAccountDisplayName = billingAccountDisplayName,
+      givenBillingAccountId = billingAccountId,
       project = Config("gcp").requireString("project").map { configured =>
         Names.requireInfraProjectId(configured, infraProjectId)
       }
