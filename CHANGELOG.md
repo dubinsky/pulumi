@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- feat: `infraProjectServiceNames` and `terraformServiceAccountOrganizationRoles` default to the lists the stacks shared.
+  A stack extends a list with `super`.
+  A repeated service name fails before `Project` registers the services.
+- feat: `StackExports` is a `WithResources`.
+  `Main` collects it from `resources` and `zeroTrust` and exports those names.
+  A repeated name, or a name `Main` already exports, fails.
+  Secret outputs stay secret.
+  `additionalExports` still runs after those names.
 - fix: billing account lookup passes `open = true`. An optional billing account id looks the account up by id. Projects still receive the invoke's id.
 - fix: a path redirect matches the zone apex and `www`, or the hosts `PathRedirect` is given. An empty host list fails before the zone is registered.
 - fix: CNAME checks reserve `_dmarc`, and `google._domainkey` when DKIM is set, and reject a label that is not lowercase.
