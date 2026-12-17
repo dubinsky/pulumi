@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- fix: billing account lookup passes `open = true`. An optional billing account id looks the account up by id. Projects still receive the invoke's id.
+- fix: a path redirect matches the zone apex and `www`, or the hosts `PathRedirect` is given. An empty host list fails before the zone is registered.
+- fix: CNAME checks reserve `_dmarc`, and `google._domainkey` when DKIM is set, and reject a label that is not lowercase.
+- fix: `GoogleOAuthClient` reads config with `getString`. A missing key is the library's own error. The value stays secret.
 - change: `DnsZone` rejects duplicate CNAME labels, a CNAME on `@` or `www`, a `proxiedCname` on a taken label, and two verifications with the same id, before the zone resource is registered.
 - change: Always Use HTTPS is always set, `on` or `off`. An ordinary zone that is not proxied and did not set `alwaysUseHttps` is `off`.
 - change: `User` is a case class. A person in both `owners` and `members` is one membership. `Group.managers` defaults to empty (`MEMBER` and `MANAGER`). `Group.group` is the group resource.

@@ -102,17 +102,6 @@ final class ZeroTrustTest extends AnyFunSuite:
     val blank = intercept[IllegalArgumentException](Names.googleOAuthClientSecretKey("   "))
     assert(blank.getMessage == "Google OAuth client name is empty")
 
-  test("missing google oauth config maps to the namespaced key; other messages do not"):
-    val fullKey = "googleOAuth:grampsClientId"
-    val mapped = Names.googleOAuthMappedFailure(
-      fullKey,
-      "Missing required configuration variable 'grampsClientId'"
-    )
-    assert(mapped == Some(Names.googleOAuthMissingSecret(fullKey)))
-    assert(Names.googleOAuthMappedFailure(fullKey, null) == None)
-    assert(Names.googleOAuthMappedFailure(fullKey, "") == None)
-    assert(Names.googleOAuthMappedFailure(fullKey, "configuration value is not a string") == None)
-
   test("tunnel token escapes quotes, slashes, and controls in the account id"):
     val secret = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
     val account = "a\"b\\c\n\r\t\u0001"

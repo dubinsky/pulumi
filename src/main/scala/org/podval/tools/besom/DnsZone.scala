@@ -14,8 +14,10 @@ object DnsZone:
   val GOOGLEHOSTED: String = Names.googleHostedCname
   val BUCKET: String = Names.bucketCname
 
-  /** Exact-path 301. `path` is `http.request.uri.path` (no query). `to` is an absolute URL. */
-  final case class PathRedirect(path: String, to: String)
+  /** Exact-path 301. `path` is `http.request.uri.path` (no query). `to` is an absolute URL.
+    * `hosts` defaults to the zone apex and `www`. An empty list fails before the zone is registered.
+    */
+  final case class PathRedirect(path: String, to: String, hosts: Option[Seq[String]] = None)
 
   /** Auxiliary domain: orange-cloud dummy A for `@` and `www`, 301 to `https://$canonical`. */
   def alias(
@@ -52,9 +54,12 @@ final class DnsZone(
 )(using ctx: Context, cloudFlare: CloudFlare) extends WithResources:
 
   // Before Zone(), so a bad name does not register the zone and then fail.
-  Names.rejectDuplicateCnames(domain, cnames)
+  Names.rejectDuplicateCnames(domain, cnames, dkim.isDefined)
   Names.rejectDuplicateVerifications(domain, verifications)
-  private val cnameClaims = Names.CnameClaims(domain, cnames.map(_._1))
+  pathRedirects.foreach { redirect =>
+    Names.pathRedirectHosts(domain, redirect.path, redirect.hosts)
+  }
+  private val cnameClaims = Names.CnameClaims(domain, cnames.map(_._1), dkim.isDefined)
 
   // pulumi import cloudflare:index/zone:Zone zone:<zone name> <zone id>
   private val zone: Output[Zone] = Zone(
@@ -190,7 +195,10 @@ final class DnsZone(
   private def pathRedirectRule(redirect: DnsZone.PathRedirect): RulesetRuleArgs =
     redirectRule(
       Names.pathRuleDescription(redirect.path, redirect.to),
-      Names.pathMatchExpression(redirect.path),
+      Names.pathMatchExpression(
+        Names.pathRedirectHosts(domain, redirect.path, redirect.hosts),
+        redirect.path
+      ),
       RulesetRuleActionParametersFromValueTargetUrlArgs(value = redirect.to)
     )
 
