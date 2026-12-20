@@ -13,6 +13,7 @@ A cloud agent without Pulumi credentials cannot run those previews and must note
 so the Bot or desktop runs them before merge.
 Do not run `pulumi up`, `pulumi refresh`, `pulumi import`, or state surgery.
 
-A desktop includeBuild of this checkout is a different program from the published coordinate GitHub applies.
+GitHub applies the source graph against master of this repository.
+A desktop includeBuild of this checkout is that program when this checkout is on master.
 A push to this repository does not apply any stack.
 Applying is a push to master of podval-infra, opentorah/infra, or cognomath/infra.
