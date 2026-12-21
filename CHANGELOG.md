@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- Pushing a `v*` tag no longer starts Maven Central publication.
+  `publish.yaml` (`workflow_dispatch` on `master`) is the publishing entry.
 - feat: `infraProjectServiceNames` and `terraformServiceAccountOrganizationRoles` default to the lists the stacks shared.
   A stack extends a list with `super`.
   A repeated service name fails before `Project` registers the services.
