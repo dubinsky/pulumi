@@ -1,7 +1,6 @@
 package org.podval.tools.besom
 
 import besom.{Context, Output}
-import besom.api.gcp.{Provider, ProviderArgs}
 import besom.api.gcp.organizations.{GetBillingAccountArgs, GetOrganizationArgs, GetOrganizationResult,
   getBillingAccount, getOrganization}
 
@@ -11,13 +10,9 @@ final class Gcp(
   // Short id, or billingAccounts/ plus that id. None looks the account up by display name.
   // The invoke's id is what projects use. A caller string is not written onto the project.
   givenBillingAccountId: Option[String],
-  project: Output[String]
+  // Configured gcp:project after Names.requireInfraProjectId. Main exports this value.
+  val project: Output[String]
 )(using ctx: Context):
-  val provider: Output[Provider] = Provider(
-    "provider:gcp",
-    ProviderArgs(project = project),
-    ResourceOptions.gcp()
-  )
 
   private val organization: Output[GetOrganizationResult] =
     getOrganization(GetOrganizationArgs(domain = domain), ResourceOptions.gcpInvoke())

@@ -108,10 +108,7 @@ abstract class Main(
       (ownResources ++ trust).collect { case carrier: StackExports => carrier }
     // Main.exportNames is the exports(...) list below. A carrier that reuses one fails here.
     Main.requireExportNames(Main.exportNames, exportCarriers.map(_.exportNames))
-    val resources: Seq[Output[?]] = Seq(
-      gcp.provider,
-      cloudFlare.provider
-    ) ++
+    val resources: Seq[Output[?]] =
     WithResources(
       Seq(
         stateBucket,
@@ -131,7 +128,7 @@ abstract class Main(
     additionalExports(StackExports.register(Stack(resources *)
       .exports(
         domain = gcp.domain,
-        project = gcp.provider.project,
+        project = gcp.project,
         org = gcp.orgId,
         billingAccount = gcp.billingAccountId,
         directoryCustomer = gcp.directoryCustomerId,
