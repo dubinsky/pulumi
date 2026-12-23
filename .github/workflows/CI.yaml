@@ -11,7 +11,7 @@ jobs:
     name: Build
     permissions:
       contents: read
-    uses: dubinsky/podval-gradle/.github/workflows/ci.yml@6837f7073ec8dda9687bc42f573e5e8d1b469b2b # v0.9.0
+    uses: dubinsky/podval-gradle/.github/workflows/ci.yml@248ede356f5b0ea60153bc64d40c4074fee63587 # v0.10.0
   compile-sample:
     name: Compile sample
     runs-on: ubuntu-latest
@@ -20,7 +20,7 @@ jobs:
     steps:
       - name: Check out composite
         id: composites
-        uses: dubinsky/podval-gradle/.github/actions/composite-checkout@6046f14854ab04899fbe1d7a6218fe039aa782d7 # v0.8.0
+        uses: dubinsky/podval-gradle/.github/actions/composite-checkout@248ede356f5b0ea60153bc64d40c4074fee63587 # v0.10.0
 
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
