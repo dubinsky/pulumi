@@ -7,7 +7,7 @@ object TxtValue:
   def quoted(raw: String): String =
     if raw.startsWith("\"") then
       throw IllegalArgumentException("TXT value is already quoted")
-    chunks(raw).map(chunk => "\"" + escape(chunk) + "\"").mkString(" ")
+    chunks(raw).map(chunk => "\"" + chunk + "\"").mkString(" ")
 
   /** Compatibility path for a caller that already quoted and split the value, including DKIM. */
   def alreadyQuoted(value: String): String =
@@ -15,13 +15,21 @@ object TxtValue:
       throw IllegalArgumentException("TXT value is not already quoted")
     value
 
-  private def escape(value: String): String =
-    value.flatMap {
-      case '"' => "\\\""
-      case '\\' => "\\\\"
-      case c => c.toString
-    }
+  private def escapeChar(c: Char): String = c match
+    case '"' => "\\\""
+    case '\\' => "\\\\"
+    case other => other.toString
 
   private def chunks(raw: String): Seq[String] =
     if raw.isEmpty then Seq("")
-    else raw.grouped(maxChunk).toSeq
+    else
+      val (done, current) =
+        raw.foldLeft((Vector.empty[String], "")) { (acc, c) =>
+          val (done, current) = acc
+          val escaped = escapeChar(c)
+          if current.length + escaped.length > maxChunk && current.nonEmpty then
+            (done :+ current, escaped)
+          else
+            (done, current + escaped)
+        }
+      if current.isEmpty then done else done :+ current
