@@ -4,7 +4,8 @@ package org.podval.tools.besom
 // Names.registrationOrder is when the direct calls inside resources register.
 // Names.returnedOrder is the Seq resources returns. They are not the same sequence.
 // Zone is only in the returned sequence: Zone(...) already ran in the class body.
-// Redirects is the ruleset. It registers last.
+// ExtraCnames may also register the bucket Flexible SSL ruleset.
+// Redirects is the redirect ruleset. It registers last.
 private[besom] enum ZoneStep derives CanEqual:
   case Mail
   case ExtraCnames
