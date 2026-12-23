@@ -345,12 +345,14 @@ final class LogicalNamesTest extends AnyFunSuite:
         proxied = false, replaceCname = false,
         pulumiAlias = Some("dnsRecord:alias.test-TXT-alias.test")
       ),
+      Names.RecordSpec("MX", "@", ".", proxied = false, replaceCname = false, priority = Some(0)),
       Names.RecordSpec("TXT", "_dmarc", """"v=DMARC1; p=reject"""", proxied = false, replaceCname = false)
     )
     assert(Names.mailRecords("alias.test", None) == refused)
     assert(Names.mailRecords("worlds.test", None).map(_.content) == refused.map(_.content))
     assert(Names.mailRecords("archive.test", None).map(_.content) == refused.map(_.content))
-    assert(Names.mailRecords("books.test", None).map(_.name) == Seq("@", "_dmarc"))
+    assert(Names.mailRecords("books.test", None).map(_.name) == Seq("@", "@", "_dmarc"))
+    assert(Names.mailRecords("books.test", None).map(_.typ) == Seq("TXT", "MX", "TXT"))
 
   test("no verifications leaves mail records identical"):
     val caller = """"v=DKIM1; k=rsa; p=abc" "def""""
@@ -428,9 +430,11 @@ final class LogicalNamesTest extends AnyFunSuite:
     val refused = Names.mailRecords(domain, None)
     val withVerification = Names.mailRecords(domain, None, Seq(token))
     assert(withVerification.dropRight(1) == refused)
-    assert(refused.map(_.name) == Seq("@", "_dmarc"))
+    assert(refused.map(_.name) == Seq("@", "@", "_dmarc"))
+    assert(refused.map(_.typ) == Seq("TXT", "MX", "TXT"))
     assert(refused.head.pulumiAlias == Some(Names.legacyApexTxtPulumiName(domain)))
-    assert(refused.map(_.content) == Seq(""""v=spf1 -all"""", """"v=DMARC1; p=reject""""))
+    assert(refused.map(_.content) == Seq(""""v=spf1 -all"""", ".", """"v=DMARC1; p=reject""""))
+    assert(refused(1).priority == Some(0))
     val verification = withVerification.last
     assert(verification.name == "@")
     assert(verification.typ == "TXT")
@@ -445,6 +449,30 @@ final class LogicalNamesTest extends AnyFunSuite:
       "dnsRecord:worlds.test-TXT-worlds.test-76a53435")
     assert(Names.legacyApexTxtPulumiName(domain, "76a53435") !=
       Names.dnsRecordPulumiName(domain, "TXT", "@"))
+
+  test("DMARC policy is configurable and defaults stay p=none / p=reject"):
+    val caller = """"v=DKIM1; k=rsa; p=abc" "def""""
+    assert(Names.defaultDmarcPolicy(dkim = true) == DnsZone.DmarcPolicy.None())
+    assert(Names.defaultDmarcPolicy(dkim = false) == DnsZone.DmarcPolicy.Reject())
+    assert(Names.dmarcTxt(DnsZone.DmarcPolicy.None()) == """"v=DMARC1; p=none"""")
+    assert(Names.dmarcTxt(DnsZone.DmarcPolicy.Reject()) == """"v=DMARC1; p=reject"""")
+    assert(Names.dmarcTxt(DnsZone.DmarcPolicy.Quarantine()) == """"v=DMARC1; p=quarantine"""")
+    assert(Names.dmarcTxt(DnsZone.DmarcPolicy.None(Some("reports@example.test"))) ==
+      """"v=DMARC1; p=none; rua=mailto:reports@example.test"""")
+    val workspace = Names.mailRecords("example.test", Some(caller), dmarc = Some(DnsZone.DmarcPolicy.Reject()))
+    assert(workspace.last.content == """"v=DMARC1; p=reject"""")
+    assert(workspace(2).content == "smtp.google.com")
+    val refused = Names.mailRecords(
+      "alias.test",
+      None,
+      dmarc = Some(DnsZone.DmarcPolicy.Quarantine(Some("dmarc@alias.test")))
+    )
+    assert(refused.last.content == """"v=DMARC1; p=quarantine; rua=mailto:dmarc@alias.test"""")
+    assert(refused(1) == Names.RecordSpec("MX", "@", ".", proxied = false, replaceCname = false, priority = Some(0)))
+    val emptyRua = intercept[IllegalArgumentException] {
+      Names.dmarcTxt(DnsZone.DmarcPolicy.None(Some("")))
+    }
+    assert(emptyRua.getMessage == "DMARC rua mailbox is empty")
 
   test("every zone: min TLS 1.2, SSL full, DNSSEC active, CAA flags 0 and ttl 1"):
     assert(Names.minTlsSettingId == "min_tls_version")

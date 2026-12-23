@@ -26,6 +26,15 @@ object DnsZone:
   )(using Context, CloudFlare): DnsZone =
     DnsZone(domain = domain, www = canonical, alias = true)
 
+  /** DMARC `p=` value. `rua` is a mailbox; the library writes `rua=mailto:` plus that address.
+    * Default empty. Workspace zones default to `None` with no `rua`. Names with no mail default
+    * to `Reject` with no `rua`.
+    */
+  enum DmarcPolicy derives CanEqual:
+    case None(rua: Option[String] = Option.empty)
+    case Quarantine(rua: Option[String] = Option.empty)
+    case Reject(rua: Option[String] = Option.empty)
+
 /** `www` is a CNAME target, or `DnsZone.GOOGLEHOSTED`, or (for `DnsZone.alias`) the canonical host.
   * `proxied` does not imply Always Use HTTPS. Google origin emits HTTPS `on` without either flag.
   * Extra CNAMEs stay DNS-only, except a `DnsZone.BUCKET` target, which is orange-cloud.
@@ -34,6 +43,8 @@ object DnsZone:
   * A zone with bucket CNAMEs gets a Configuration Rule that sets Flexible SSL on those hosts,
   * because a GCS website bucket serves HTTP only. The zone SSL/TLS mode is Full.
   * `verifications` are extra apex TXT values. The library quotes them. Default empty.
+  * `dmarc` overrides the path default: Workspace `p=none`, no mail `p=reject`, both with no `rua`.
+  * Names with no mail also emit RFC 7505 null MX (`0 .`).
   */
 final class DnsZone(
   val domain: String,
@@ -53,7 +64,9 @@ final class DnsZone(
     * Empty leaves the zone unchanged. Each value is its own TXT on the apex name.
     * Its Pulumi name carries a stable suffix so it does not replace the SPF record.
     */
-  verifications: Seq[String] = Seq.empty
+  verifications: Seq[String] = Seq.empty,
+  /** Override DMARC. `None` keeps the path default. */
+  dmarc: Option[DnsZone.DmarcPolicy] = None
 )(using ctx: Context, cloudFlare: CloudFlare) extends WithResources:
 
   // Before Zone(), so a bad name does not register the zone and then fail.
@@ -100,7 +113,7 @@ final class DnsZone(
         //  10 alt4.aspmx.l.google.com
         // verifications are further apex TXT records. They register in this step after the
         // mail records, on the Workspace path and on the refuse path. None: mail records only.
-        Names.mailRecords(domain, dkim, verifications).map { spec =>
+        Names.mailRecords(domain, dkim, verifications, dmarc).map { spec =>
           record(spec)
         }
 
