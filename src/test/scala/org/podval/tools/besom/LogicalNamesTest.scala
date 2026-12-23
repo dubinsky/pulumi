@@ -309,7 +309,7 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.projectServiceName("sample-firebase", "identitytoolkit") ==
       "project:sample-firebase/service:identitytoolkit")
 
-  test("registration order and the returned Seq are not the same"):
+  test("registration order and the previous returned Seq are not the same"):
     import ZoneStep.*
     // Verifications register inside Mail. These sequences do not grow for them.
     assert(Names.registrationOrder == Seq(

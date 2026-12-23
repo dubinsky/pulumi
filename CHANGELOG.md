@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- change: `DnsZone` returns resources as the zone, then `registrationOrder`.
+  Constructors still run in `registrationOrder`. `returnedOrder` stays until a live preview of this return order is empty.
 - change: the sample stack file does not set `gcp:version` or `cloudflare:version`.
   `PluginVersionsTest` checks that those keys stay absent.
 - change: the library publishes Besom as `api`.

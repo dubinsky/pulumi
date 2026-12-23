@@ -92,10 +92,11 @@ final class DnsZone(
   // CognoMath previews with -Xss8m. Eight zones already overflow Besom Result.runM.
   // Another flatMap per record fails that preview before a diff is printed.
   //
-  // registrationOrder is when these direct calls register. returnedOrder is the Seq this
-  // method returns. They are not the same constraint. zone is only in the returned Seq:
-  // Zone(...) already ran in the class body, during dnsZones(). Building along returnedOrder
-  // would register the children at the wrong time.
+  // registrationOrder is when these direct calls register. The returned Seq is Zone, then
+  // that same registrationOrder. zone is only in the returned Seq: Zone(...) already ran
+  // in the class body, during dnsZones(). Building along returnedOrder would register the
+  // children at the wrong time. returnedOrder stays until a live preview of this return
+  // order is empty.
   override protected def build(): Seq[Output[?]] = {
     // Alias, then www == GOOGLEHOSTED. Records, the host redirect, and Always Use HTTPS share this value.
     // It registers nothing, so it is not a step in registrationOrder.
@@ -179,10 +180,7 @@ final class DnsZone(
     val constructed: Map[ZoneStep, Seq[Output[?]]] =
       Names.registrationOrder.map(step => step -> outputs(step)).toMap
 
-    Names.returnedOrder.map {
-      case ZoneStep.Zone => Seq(zone)
-      case step => constructed(step)
-    }.flatten
+    Seq(zone) ++ Names.registrationOrder.flatMap(constructed)
   }
 
   private def redirectRule(

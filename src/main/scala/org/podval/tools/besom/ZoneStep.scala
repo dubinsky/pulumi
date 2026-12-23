@@ -2,7 +2,8 @@ package org.podval.tools.besom
 
 // Steps of one DnsZone.
 // Names.registrationOrder is when the direct calls inside resources register.
-// Names.returnedOrder is the Seq resources returns. They are not the same sequence.
+// DnsZone.resources returns Zone, then that sequence. Names.returnedOrder is the previous
+// returned Seq and stays until a live preview of the new return order is empty.
 // Zone is only in the returned sequence: Zone(...) already ran in the class body.
 // ExtraCnames may also register the bucket Flexible SSL ruleset.
 // Redirects is the redirect ruleset. It registers last.

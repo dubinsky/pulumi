@@ -161,7 +161,8 @@ private[besom] object Names:
   // When the direct Resource(...) calls inside DnsZone.resources register.
   // Zone is not here. It registered when the DnsZone was constructed, during dnsZones().
   // ExtraCnames may also register the bucket Flexible SSL ruleset.
-  // Redirects is the redirect ruleset; it registers last. Not the Seq `resources` returns.
+  // Redirects is the redirect ruleset; it registers last. The Seq `resources` returns is
+  // Zone, then this sequence.
   // Verification TXT records register inside Mail, so this sequence does not grow for them.
   val registrationOrder: Seq[ZoneStep] = Seq(
     ZoneStep.Mail,
@@ -175,7 +176,8 @@ private[besom] object Names:
     ZoneStep.Redirects
   )
 
-  // What DnsZone.resources returns to Stack. Not registrationOrder.
+  // Previous Seq DnsZone.resources returned to Stack. DnsZone now returns Zone, then
+  // registrationOrder. Keep this sequence until a live preview of that return order is empty.
   // Constructing in this order would register the children at the wrong time,
   // even when the Seq handed to Stack is this one.
   val returnedOrder: Seq[ZoneStep] = Seq(
