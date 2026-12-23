@@ -1,6 +1,5 @@
 package org.podval.tools.besom
 
-import besom.api.gcp.serviceaccount.Account
 import besom.{Context, NonEmptyString, Output}
 import besom.api.gcp.storage.inputs.{BucketVersioningArgs, BucketWebsiteArgs}
 import besom.api.gcp.storage.{BucketArgs, Bucket as BucketGCP}
@@ -8,7 +7,7 @@ import besom.api.gcp.storage.{BucketArgs, Bucket as BucketGCP}
 // pulumi import "gcp:storage/bucket:Bucket" "<name>" "<name>"
 final class Bucket(
   project: Project,
-  name: NonEmptyString,
+  val name: NonEmptyString,
   location: String,
   storageClass: String = "STANDARD",
   forceDestroy: Boolean = false,
@@ -21,7 +20,7 @@ final class Bucket(
   versioning: Option[Boolean] = None
 )(using ctx: Context) extends WithResources:
   val bucket: Output[BucketGCP] = BucketGCP(name, BucketArgs(
-    project = project.project.projectId,
+    project = project.id,
     // Pulumi name and GCS name are this same string. state.$domain has no type prefix.
     name = name,
     storageClass = storageClass,
@@ -37,13 +36,13 @@ final class Bucket(
       notFoundPage = notFoundPage
     )),
     versioning = versioning.map(enabled => BucketVersioningArgs(enabled = enabled))
-  ), ResourceOptions.gcp())
+  ), ResourceOptions.gcpDependsOn(Seq(project.project)))
 
   override protected def build(): Seq[Output[?]] = {
     val forPublic: Option[BucketIam[Principal.AllUsers.type]] =
       Option.when(isPublic)(BucketIam(this, Output(Principal.AllUsers), Names.objectViewerRole))
-    val forServiceAccount: Option[BucketIam[Account]] =
-      serviceAccount.map(serviceAccount => BucketIam(this, serviceAccount.account, Names.objectAdminRole))
+    val forServiceAccount: Option[BucketIam.Account] =
+      serviceAccount.map(serviceAccount => BucketIam.Account(this, serviceAccount, Names.objectAdminRole))
 
     Seq(bucket) ++ WithResources(
       forPublic.toList ++

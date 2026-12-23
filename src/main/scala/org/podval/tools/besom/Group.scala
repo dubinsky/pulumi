@@ -20,14 +20,16 @@ final class Group(
   // Direct call, so the group registers when WithResources runs, after DnsZone.zone
   // registered during dnsZones(). A class-body GroupGCP would register every group earlier.
   // Reading `group` forces the same lazy val.
+  val email: String = Names.mailbox(name, gcp.domain)
+  val pulumiName: String = Names.groupPulumiName(email)
+
   lazy val group: Output[GroupGCP] =
-    val groupEmail: String = Names.mailbox(name, gcp.domain)
     GroupGCP(
-      Names.groupPulumiName(groupEmail),
+      Names.groupPulumiName(email),
       GroupArgs(
         displayName = displayName,
         description = description,
-        groupKey = GroupGroupKeyArgs(id = groupEmail),
+        groupKey = GroupGroupKeyArgs(id = email),
         labels = groupLabels,
         parent = pulumi"customers/${gcp.directoryCustomerId}"
       ),
@@ -37,11 +39,20 @@ final class Group(
 
   override protected def build(): Seq[Output[?]] =
     val people = User.groupPeople(owners, managers, members)
-    Seq(group) ++ WithResources(Seq(
-      OrganizationIam(group, organizationRoles)
-    )) ++
+    Seq(group) ++
+      IamBindings.eachStaticRole(pulumiName, organizationRoles) { (role, principalResourceName) =>
+        besom.api.gcp.organizations.IamMember(
+          Names.organizationIamName(principalResourceName, role),
+          besom.api.gcp.organizations.IamMemberArgs(
+            orgId = gcp.orgId,
+            member = pulumiName,
+            role = Names.iamRole(role)
+          ),
+          ResourceOptions.gcpDependsOn(Seq(group))
+        )
+      } ++
     people.map { (user, owner, manager) =>
-      membership(group, user, membershipRoles(owner, manager))
+      membership(user, membershipRoles(owner, manager))
     }
 
   private val groupLabels: Map[String, String] = Map("cloudidentity.googleapis.com/groups.discussion_forum" -> "")
@@ -50,24 +61,19 @@ final class Group(
     Names.groupMembershipRoles(owner, manager).map(groupRole)
 
   private def membership(
-    group: Output[GroupGCP],
     user: User,
     roles: List[GroupMembershipRoleArgs]
   )(using ctx: Context): Output[GroupMembership] =
-    for
-      groupEmail: String <- group.groupKey.id
-      result: GroupMembership <-
-        // A method selection inlined into the resource name is not an interpolation Besom accepts.
-        val userResourceName = user.resourceName
-        GroupMembership(
-          Names.groupMembershipName(groupEmail, userResourceName),
-          GroupMembershipArgs(
-            group = group.id,
-            preferredMemberKey = GroupMembershipPreferredMemberKeyArgs(id = user.email),
-            roles = roles
-          ),
-          ResourceOptions.gcp(Names.ignoreCreateIgnoreAlreadyExists)
-        )
-    yield result
+    // A method selection inlined into the resource name is not an interpolation Besom accepts.
+    val userResourceName = user.resourceName
+    GroupMembership(
+      Names.groupMembershipName(email, userResourceName),
+      GroupMembershipArgs(
+        group = group.id,
+        preferredMemberKey = GroupMembershipPreferredMemberKeyArgs(id = user.email),
+        roles = roles
+      ),
+      ResourceOptions.gcpDependsOn(Seq(group), Names.ignoreCreateIgnoreAlreadyExists)
+    )
 
   private def groupRole(name: String): GroupMembershipRoleArgs = GroupMembershipRoleArgs(name = name)

@@ -96,6 +96,8 @@ final class LogicalNamesTest extends AnyFunSuite:
       "serviceAccount:terraform@example-infra/role:billing.admin")
     assert(Names.serviceAccountMemberName("terraform", "example-infra") ==
       "serviceAccount:terraform@example-infra.iam.gserviceaccount.com")
+    assert(Names.serviceAccountResourceName("terraform", "example-infra") ==
+      "projects/example-infra/serviceAccounts/terraform@example-infra.iam.gserviceaccount.com")
     assert(Names.iamRole("billing.admin") == "roles/billing.admin")
 
   test("ProjectIam ada.lovelace keeps the dot"):

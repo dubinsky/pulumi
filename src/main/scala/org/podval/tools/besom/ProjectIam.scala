@@ -17,12 +17,10 @@ final class ProjectIam[A: Principal](
 )(using ctx: Context) extends WithResources:
   override protected def build(): Seq[Output[?]] =
     IamBindings.eachRole(principal, roles) { (role, principalResourceName) =>
-      project.project.projectId.flatMap { projectId =>
-        IamMember(
-          Names.projectIamName(projectId, principalResourceName, role), IamMemberArgs(
-            project = projectId,
-            member = principal.principalMember,
-            role = Names.iamRole(role)
-          ), ResourceOptions.gcp())
-      }
+      IamMember(
+        Names.projectIamName(project.id, principalResourceName, role), IamMemberArgs(
+          project = project.id,
+          member = principal.principalMember,
+          role = Names.iamRole(role)
+        ), ResourceOptions.gcpDependsOn(Seq(project.project)))
     }

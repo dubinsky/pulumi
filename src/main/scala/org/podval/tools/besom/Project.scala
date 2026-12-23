@@ -6,7 +6,7 @@ import besom.api.gcp.projects.{Service, ServiceArgs}
 
 // pulumi import "gcp:organizations/project:Project" "project:<project id>" "projects/<project id>"
 final class Project(
-  id: String,
+  val id: String,
   displayName: String,
   services: Seq[String],
   labels: Map[String, String] = Map.empty,
@@ -28,13 +28,10 @@ final class Project(
     // pulumi import "gcp:projects/service:Service" "project:<project id>/service:<service>" "<project id>/<service>.googleapis.com"
     val serviceResources: Seq[Output[Service]] =
       for service <- services yield
-        for
-          projectId: String <- project.projectId
-          result: Service <- Service(Names.projectServiceName(projectId, service), ServiceArgs(
-            project = projectId,
-            service = s"$service.googleapis.com"
-          ), ResourceOptions.gcp())
-        yield result
+        Service(Names.projectServiceName(id, service), ServiceArgs(
+          project = id,
+          service = s"$service.googleapis.com"
+        ), ResourceOptions.gcpDependsOn(Seq(project)))
 
     Seq(project) ++
     serviceResources

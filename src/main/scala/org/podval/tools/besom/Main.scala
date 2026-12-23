@@ -72,18 +72,17 @@ abstract class Main(
     // terraform@ creates the key, so it keeps key admin. grok-bot does not.
     // credentials is a secret stack output (grokBotKey). The program does not write a file.
     val grokBotKey: ServiceAccountKey = ServiceAccountKey(
-      accountPulumiName = Names.serviceAccountPulumiName("grok-bot", infraProjectId),
-      account = grokBotServiceAccount.account,
+      account = grokBotServiceAccount,
       keyAdmins = Seq(
-        "terraform" -> pulumiServiceAccount.account
+        "terraform" -> pulumiServiceAccount
       )
     )
 
     // State objects only. storage.bucketViewer on the org covers bucket metadata.
     // Same BucketIam helper as a public objectViewer or a writer objectAdmin.
-    val grokBotStateBucketRead = BucketIam(
+    val grokBotStateBucketRead = BucketIam.Account(
       stateBucket,
-      grokBotServiceAccount.account,
+      grokBotServiceAccount,
       Names.objectViewerRole
     )
 
