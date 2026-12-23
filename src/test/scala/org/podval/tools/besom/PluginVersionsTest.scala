@@ -41,6 +41,17 @@ final class PluginVersionsTest extends AnyFunSuite:
     val workflow = text(".github/workflows/pulumi-up.yaml")
     assert(workflow.contains(s"pulumi-language-scala-v${PluginVersions.besomCore}-linux-amd64.tar.gz"))
     assert(workflow.contains(s"pulumi plugin install language scala ${PluginVersions.besomCore}"))
+    val preview = text(".github/workflows/pulumi-preview.yaml")
+    assert(preview.contains(s"pulumi-language-scala-v${PluginVersions.besomCore}-linux-amd64.tar.gz"))
+    assert(preview.contains(s"pulumi plugin install language scala ${PluginVersions.besomCore}"))
+    assert(preview.contains("pulumi-v3.278.0-linux-x64.tar.gz"))
+    assert(preview.contains("pulumi preview --stack dev --diff --non-interactive"))
+    assert(preview.contains("TERRAFORM_GOOGLE_CREDENTIALS"))
+    assert(preview.contains("CLOUDFLARE_API_TOKEN"))
+    assert(!preview.contains("pulumi up"))
+    assert(!preview.contains("pulumi refresh"))
+    assert(!preview.contains("pulumi import"))
+    assert(!preview.contains("--expect-no-changes"))
 
   test("CustomResourceOptions does not carry a second copy of a plugin version"):
     val literal = """version\s*=\s*"([^"]+)"""".r
