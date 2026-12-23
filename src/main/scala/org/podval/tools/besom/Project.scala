@@ -6,13 +6,14 @@ import besom.api.gcp.projects.{Service, ServiceArgs}
 
 // pulumi import "gcp:organizations/project:Project" "project:<project id>" "projects/<project id>"
 final class Project(
-  val id: String,
+  projectId: ProjectId,
   displayName: String,
   services: Seq[String],
   labels: Map[String, String] = Map.empty,
   // Games and Firebase pass false by name. The default stays true.
   autoCreateNetwork: Boolean = true
 )(using ctx: Context, gcp: Gcp) extends WithResources:
+  val id: String = projectId.value
   // Public. AlterRebbe reads projectId and number.
   val project: Output[ProjectGCP] = ProjectGCP(name = Names.projectPulumiName(id), ProjectArgs(
     orgId = gcp.orgId,

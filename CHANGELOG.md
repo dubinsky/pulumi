@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - feat: reusable `pulumi-preview.yaml` runs a read-only preview for consumer pull requests.
   It uses the same CI secrets as `pulumi-up.yaml`.
   A non-empty diff is commented on the pull request and does not fail the job.
+- change: `Bucket` takes a `Website` ADT. Website pages are allowed only on a public bucket.
+  `Project`, `ServiceAccount`, and `CloudFlare` parse GCP and Cloudflare ids at construction.
 - change: `Project.id`, `Bucket.name`, `ServiceAccount.pulumiName`, and Group email are plain strings.
   IAM and child resources use those strings and `dependsOn` instead of re-reading them through `Output.flatMap`.
 - change: `DnsZone` returns resources as the zone, then `registrationOrder`.

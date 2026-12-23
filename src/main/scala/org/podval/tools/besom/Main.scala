@@ -4,12 +4,12 @@ import besom.{Config, Context, Output, Pulumi, Stack}
 
 abstract class Main(
   domain: String,
-  // Stays a String. All three stacks pass the same id as gcp:project. The grok-bot key
+  // Parsed once. All three stacks pass the same id as gcp:project. The grok-bot key
   // name uses it outside any flatMap so preview shows the key.
-  infraProjectId: String,
+  infraProjectId: ProjectId,
   infraProjectName: String,
   stateBucketLocation: String,
-  cloudFlareAccountId: String,
+  cloudFlareAccountId: CloudflareAccountId,
   billingAccountDisplayName: String = "My Billing Account",
   // None looks the account up by display name. Some is the billing account id.
   billingAccountId: Option[String] = None
@@ -22,7 +22,7 @@ abstract class Main(
       billingAccountDisplayName = billingAccountDisplayName,
       givenBillingAccountId = billingAccountId,
       project = Config("gcp").requireString("project").map { configured =>
-        Names.requireInfraProjectId(configured, infraProjectId)
+        Names.requireInfraProjectId(configured, infraProjectId.value)
       }
     )
     
@@ -36,7 +36,7 @@ abstract class Main(
     Main.requireDistinctServices(services)
 
     val infraProject: Project = Project(
-      id = infraProjectId,
+      projectId = infraProjectId,
       displayName = infraProjectName,
       services = services
     )
@@ -50,7 +50,7 @@ abstract class Main(
 
     val pulumiServiceAccount: ServiceAccount = ServiceAccount(
       project = infraProject,
-      id = "terraform",
+      accountId = ServiceAccountId("terraform"),
       displayName = "Pulumi",
       description = "Service Account for Pulumi",
       organizationRoles = pulumiServiceAccountOrganizationRoles,
@@ -62,7 +62,7 @@ abstract class Main(
     // iam.serviceAccountViewer covers keys.get, so this account is not a key admin of itself.
     val grokBotServiceAccount: ServiceAccount = ServiceAccount(
       project = infraProject,
-      id = "grok-bot",
+      accountId = ServiceAccountId("grok-bot"),
       displayName = "Grok Bot",
       description = "Read-only service account for Grok Bot previews",
       organizationRoles = grokBotServiceAccountOrganizationRoles,
