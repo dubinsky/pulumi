@@ -93,7 +93,7 @@ private[besom] object ZoneRecords:
   // Cloudflare stores TXT content with the surrounding quotes.
   // SPF and DMARC use this. Verification callers pass the raw value and this wraps it.
   // DKIM is the exception: the caller already included the quotes.
-  def quoteTxt(value: String): String = "\"" + value + "\""
+  def quoteTxt(value: String): String = TxtValue.quoted(value)
   
   // Identity of an extra apex TXT. First 8 hex chars of SHA-256 over the raw UTF-8 value,
   // not the quoted content. The same value is the same resource; callers pass distinct values.
@@ -148,7 +148,7 @@ private[besom] object ZoneRecords:
       )
     )(content => Seq(
       Record.Txt(apexDnsName, spfGoogle, alias = spfAlias),
-      Record.Txt(dkimDnsName, content),
+      Record.Txt(dkimDnsName, TxtValue.alreadyQuoted(content)),
       Record.Mx(mxDnsName, mxTarget, 1),
       Record.Txt(dmarcDnsName, dmarcContent)
     ))
