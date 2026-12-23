@@ -176,23 +176,6 @@ private[besom] object Names:
     ZoneStep.Redirects
   )
 
-  // Previous Seq DnsZone.resources returned to Stack. DnsZone now returns Zone, then
-  // registrationOrder. Keep this sequence until a live preview of that return order is empty.
-  // Constructing in this order would register the children at the wrong time,
-  // even when the Seq handed to Stack is this one.
-  val returnedOrder: Seq[ZoneStep] = Seq(
-    ZoneStep.Zone,
-    ZoneStep.MinTls,
-    ZoneStep.Ssl,
-    ZoneStep.Dnssec,
-    ZoneStep.AlwaysHttps,
-    ZoneStep.ExtraCnames,
-    ZoneStep.ApexAndWww,
-    ZoneStep.Redirects,
-    ZoneStep.Mail,
-    ZoneStep.Caa
-  )
-
   // Zone is not a registration step. DnsZone's match calls this so the throw is testable
   // without a Context. The message names when the zone resource actually registers.
   def zoneRegistersInClassBody: Nothing =
