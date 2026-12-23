@@ -3,6 +3,8 @@
 :toclevels: 1
 :showtitle:
 
+image:https://img.shields.io/maven-central/v/org.podval.tools/org.podval.tools.pulumi[Maven Central,link=https://central.sonatype.com/artifact/org.podval.tools/org.podval.tools.pulumi]
+
 // Need some preamble to get TOC:
 We describe the shortest sequence of steps required to bootstrap into an infrastructure-as-code tool so that further
 configuration of the Google Cloud Platform organization is managed through the tool.
@@ -223,7 +225,7 @@ In `build.gradle`, we declare dependencies:
 - `org.virtuslab:besom-random_3:4.18.2-core.0.5` when the stack uses `RemoteTunnel`
 - this library, via `includeBuild` of this repository (`../..` from `domain-infra/besom`)
 
-The sample requests `org.podval.tools:org.podval.tools.pulumi:0.7.0` and that `includeBuild` substitutes this checkout.
+The sample requests `org.podval.tools:org.podval.tools.pulumi:<version>` and that `includeBuild` substitutes this checkout.
 The three stacks still write that Maven coordinate and substitute the checkout.
 
 Also, we need to add Pulumi project file link:domain-infra/besom/Pulumi.yaml[Pulumi.yaml] and stack file
