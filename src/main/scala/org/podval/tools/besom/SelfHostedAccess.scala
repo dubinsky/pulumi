@@ -17,7 +17,7 @@ final class SelfHostedAccess(
   hostname: String,
   allowedEmails: Seq[String],
   identityProviderId: Output[String],
-  sessionDuration: String = Names.accessSessionDuration
+  sessionDuration: SessionDuration = SessionDuration.Hours24
 )(using ctx: Context, cloudFlare: CloudFlare) extends WithResources:
 
   private val emails: Seq[String] = Names.requireAllowedEmails(allowedEmails)
@@ -29,7 +29,7 @@ final class SelfHostedAccess(
       name = name,
       `type` = Names.selfHostedAccessType,
       domain = hostname,
-      sessionDuration = sessionDuration,
+      sessionDuration = sessionDuration.value,
       autoRedirectToIdentity = Names.accessAutoRedirectToIdentity,
       allowedIdps = Seq(identityProviderId),
       destinations = Seq(ZeroTrustAccessApplicationDestinationArgs(

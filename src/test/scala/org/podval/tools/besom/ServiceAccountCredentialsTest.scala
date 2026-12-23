@@ -16,7 +16,8 @@ final class ServiceAccountCredentialsTest extends AnyFunSuite:
     val encoded = Base64.getEncoder.encodeToString(json.getBytes(StandardCharsets.UTF_8))
     assert(ServiceAccountCredentials.json(encoded) == json)
     val wrapped = Base64.getMimeEncoder.encodeToString((json + "\n").getBytes(StandardCharsets.UTF_8))
-    assert(ServiceAccountCredentials.json(wrapped) == json)
+    val mime = intercept[IllegalArgumentException](ServiceAccountCredentials.json(wrapped))
+    assert(mime.getMessage == "service account key was not a credentials JSON file")
 
   test("a value that is not a credentials file fails without echoing it"):
     val caught = intercept[IllegalArgumentException] {

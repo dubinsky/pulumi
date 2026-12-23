@@ -80,8 +80,8 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.rulesetDescription(Some(rulesetDescription), None) == "alias.test -> www.example.test")
     assert(Names.httpsSetting(alwaysUseHttps = false, mode) == "on")
     assert(Names.apexAndWwwRecords(domain, to, proxied = false, mode) == Seq(
-      Names.RecordSpec("A", "@", "192.0.2.1", proxied = true, replaceCname = true),
-      Names.RecordSpec("A", "www", "192.0.2.1", proxied = true, replaceCname = true)
+      Record.A("@", "192.0.2.1", orangeCloud = true, replace = true),
+      Record.A("www", "192.0.2.1", orangeCloud = true, replace = true)
     ))
     // record's replaceCname branch calls replaceCnamePulumiName. Besom rejects a shared call
     // as a resource name, so this test names that def and does not keep a second if.
@@ -138,8 +138,8 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(mode == ApexMode.GoogleOrigin)
     assert(Names.httpsSetting(alwaysUseHttps = false, mode) == "on")
     assert(Names.apexAndWwwRecords("sample.test", "ghs.googlehosted.com", proxied = false, mode) == Seq(
-      Names.RecordSpec("A", "@", "192.0.2.1", proxied = true, replaceCname = true),
-      Names.RecordSpec("CNAME", "www", "ghs.googlehosted.com", proxied = false, replaceCname = false)
+      Record.A("@", "192.0.2.1", orangeCloud = true, replace = true),
+      Record.Cname("www", "ghs.googlehosted.com", orangeCloud = false, replace = false)
     ))
     assert(Names.replaceCnamePulumiName("sample.test", "@") == "dnsRecord:sample.test-A-@")
     assert(Names.replaceCnameAlias("sample.test", "@") == "dnsRecord:sample.test-CNAME-@")
@@ -165,8 +165,8 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.httpsSetting(alwaysUseHttps = true, podvalMode) == "on")
     assert(Names.httpsSetting(alwaysUseHttps = false, podvalMode) == "off")
     assert(Names.apexAndWwwRecords("example.test", "site.example.test", proxied = true, podvalMode) == Seq(
-      Names.RecordSpec("CNAME", "@", "www.example.test", proxied = true, replaceCname = false),
-      Names.RecordSpec("CNAME", "www", "site.example.test", proxied = true, replaceCname = false)
+      Record.Cname("@", "www.example.test", orangeCloud = true, replace = false),
+      Record.Cname("www", "site.example.test", orangeCloud = true, replace = false)
     ))
     assert(Names.dnsRecordPulumiName("example.test", "CNAME", "@") == "dnsRecord:example.test-CNAME-@")
     assert(Names.dnsRecordPulumiName("example.test", "CNAME", "www") == "dnsRecord:example.test-CNAME-www")
@@ -201,8 +201,8 @@ final class LogicalNamesTest extends AnyFunSuite:
     val alterRebbeMode = Names.apexMode(alias = false, www = "docs.example.test")
     assert(alterRebbeMode == ApexMode.Ordinary)
     assert(Names.apexAndWwwRecords("archive.test", "docs.example.test", proxied = true, alterRebbeMode) == Seq(
-      Names.RecordSpec("CNAME", "@", "www.archive.test", proxied = true, replaceCname = false),
-      Names.RecordSpec("CNAME", "www", "docs.example.test", proxied = true, replaceCname = false)
+      Record.Cname("@", "www.archive.test", orangeCloud = true, replace = false),
+      Record.Cname("www", "docs.example.test", orangeCloud = true, replace = false)
     ))
     assert(Names.hostRedirectFor("archive.test", "docs.example.test", alterRebbeMode).isEmpty)
     assertExtra("archive.test", "app", googleHosted, "dnsRecord:archive.test-CNAME-app")
@@ -222,14 +222,8 @@ final class LogicalNamesTest extends AnyFunSuite:
       proxied = false,
       blogAsWww
     ) == Seq(
-      Names.RecordSpec("CNAME", "@", "www.sample.test", proxied = false, replaceCname = false),
-      Names.RecordSpec(
-        "CNAME",
-        "www",
-        "blog.example.test.ghs.googlehosted.com",
-        proxied = false,
-        replaceCname = false
-      )
+      Record.Cname("@", "www.sample.test", orangeCloud = false, replace = false),
+      Record.Cname("www", "blog.example.test.ghs.googlehosted.com", orangeCloud = false, replace = false)
     ))
 
   test("replaceCname selects the alias options; a plain CNAME does not"):
@@ -317,33 +311,26 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.registrationOrder == Seq(
       Mail, ExtraCnames, ApexAndWww, AlwaysHttps, MinTls, Ssl, Dnssec, Caa, Redirects
     ))
-    assert(!Names.registrationOrder.contains(Zone))
-    val zoneStep = intercept[IllegalStateException](Names.zoneRegistersInClassBody)
-    assert(zoneStep.getMessage ==
-      "zone registers in the DnsZone class body, during dnsZones(), before resources runs")
+    assert(Web.apexMode(Web.Alias("www.example.test")) == ApexMode.Alias)
+    assert(Web.apexMode(Web.GoogleSites) == ApexMode.GoogleOrigin)
+    assert(Web.www(Web.GoogleSites) == Names.googleHostedCname)
+    assert(Web.proxied(Web.GoogleSites) == false)
+    assert(Web.alwaysUseHttps(Web.Alias("www.example.test")) == false)
 
   test("mail: DKIM zones keep the caller text; the others refuse spoofing"):
     val caller = """"v=DKIM1; k=rsa; p=abc" "def""""
     assert(Names.mailRecords("example.test", Some(caller)) == Seq(
-      Names.RecordSpec(
-        "TXT", "@", """"v=spf1 include:_spf.google.com ~all"""",
-        proxied = false, replaceCname = false,
-        pulumiAlias = Some("dnsRecord:example.test-TXT-example.test")
-      ),
-      Names.RecordSpec("TXT", "google._domainkey", caller, proxied = false, replaceCname = false),
-      Names.RecordSpec("MX", "@", "smtp.google.com", proxied = false, replaceCname = false, priority = Some(1)),
-      Names.RecordSpec("TXT", "_dmarc", """"v=DMARC1; p=none"""", proxied = false, replaceCname = false)
+      Record.Txt("@", """"v=spf1 include:_spf.google.com ~all"""", alias = Some("dnsRecord:example.test-TXT-example.test")),
+      Record.Txt("google._domainkey", caller),
+      Record.Mx("@", "smtp.google.com", 1),
+      Record.Txt("_dmarc", """"v=DMARC1; p=none"""")
     ))
     assert(Names.mailRecords("other.test", Some(caller))(1).content == caller)
     assert(Names.mailRecords("sample.test", Some(caller))(1).content == caller)
     val refused = Seq(
-      Names.RecordSpec(
-        "TXT", "@", """"v=spf1 -all"""",
-        proxied = false, replaceCname = false,
-        pulumiAlias = Some("dnsRecord:alias.test-TXT-alias.test")
-      ),
-      Names.RecordSpec("MX", "@", ".", proxied = false, replaceCname = false, priority = Some(0)),
-      Names.RecordSpec("TXT", "_dmarc", """"v=DMARC1; p=reject"""", proxied = false, replaceCname = false)
+      Record.Txt("@", """"v=spf1 -all"""", alias = Some("dnsRecord:alias.test-TXT-alias.test")),
+      Record.Mx("@", ".", 0),
+      Record.Txt("_dmarc", """"v=DMARC1; p=reject"""")
     )
     assert(Names.mailRecords("alias.test", None) == refused)
     assert(Names.mailRecords("worlds.test", None).map(_.content) == refused.map(_.content))
@@ -378,14 +365,7 @@ final class LogicalNamesTest extends AnyFunSuite:
     val withVerification = Names.mailRecords(domain, Some(caller), Seq(token))
     assert(withVerification.dropRight(1) == mail)
     val spf = withVerification.head
-    assert(spf == Names.RecordSpec(
-      "TXT",
-      "@",
-      """"v=spf1 include:_spf.google.com ~all"""",
-      proxied = false,
-      replaceCname = false,
-      pulumiAlias = Some("dnsRecord:sample.test-TXT-sample.test")
-    ))
+    assert(spf == Record.Txt("@", """"v=spf1 include:_spf.google.com ~all"""", alias = Some("dnsRecord:sample.test-TXT-sample.test")))
     assert(spf.pulumiSuffix.isEmpty)
     assert(spf.name == Names.apexDnsName)
     // record's unsuffixed branch calls the 3-arg dnsRecordPulumiName. The alias is the old name.
@@ -393,15 +373,7 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(spf.pulumiAlias == Some(Names.legacyApexTxtPulumiName(domain)))
     assert(Names.legacyApexTxtPulumiName(domain) == "dnsRecord:sample.test-TXT-sample.test")
     val verification = withVerification.last
-    assert(verification == Names.RecordSpec(
-      "TXT",
-      "@",
-      """"google-site-verification=synthetic-token"""",
-      proxied = false,
-      replaceCname = false,
-      pulumiSuffix = Some(id),
-      pulumiAlias = Some("dnsRecord:sample.test-TXT-sample.test-76a53435")
-    ))
+    assert(verification == Record.Txt("@", """"google-site-verification=synthetic-token"""", suffix = Some(id), alias = Some("dnsRecord:sample.test-TXT-sample.test-76a53435")))
     // record's suffix branch calls the 4-arg dnsRecordPulumiName. The 3-arg form stays SPF.
     assert(Names.dnsRecordPulumiName(domain, verification.typ, verification.name, id) ==
       "dnsRecord:sample.test-TXT-@-76a53435")
@@ -465,7 +437,7 @@ final class LogicalNamesTest extends AnyFunSuite:
       dmarc = Some(DnsZone.DmarcPolicy.Quarantine(Some("dmarc@alias.test")))
     )
     assert(refused.last.content == """"v=DMARC1; p=quarantine; rua=mailto:dmarc@alias.test"""")
-    assert(refused(1) == Names.RecordSpec("MX", "@", ".", proxied = false, replaceCname = false, priority = Some(0)))
+    assert(refused(1) == Record.Mx("@", ".", 0))
     val emptyRua = intercept[IllegalArgumentException] {
       Names.dmarcTxt(DnsZone.DmarcPolicy.None(Some("")))
     }
@@ -652,7 +624,5 @@ final class LogicalNamesTest extends AnyFunSuite:
 
   private def assertExtra(domain: String, name: String, target: String, pulumiName: String): Unit =
     val spec = Names.extraCname(name, target)
-    assert(spec == Names.RecordSpec(
-      "CNAME", name, target, proxied = target == Names.bucketCname, replaceCname = false
-    ))
+    assert(spec == Record.Cname(name, target, orangeCloud = target == Names.bucketCname, replace = false))
     assert(Names.dnsRecordPulumiName(domain, spec.typ, spec.name) == pulumiName)

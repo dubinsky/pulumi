@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   A non-empty diff is commented on the pull request and does not fail the job.
 - change: `Bucket` takes a `Website` ADT. Website pages are allowed only on a public bucket.
   `Project`, `ServiceAccount`, and `CloudFlare` parse GCP and Cloudflare ids at construction.
+- change: `DnsZone` takes a `Web` enum. `proxied` and `alwaysUseHttps` live only on the cases that use them.
+  `Record`, `Email`, `ZoneLabel`, `Hostname`, `UriPath`, and closed enums replace the corresponding strings.
+  `Names` re-exports `ZoneRecords`, `RedirectRules`, `TunnelToken`, `AccessNames`, and `GcpNames`.
+  Inline Pulumi names stay on `Names`. `TxtValue` is a separate change.
 - change: `Project.id`, `Bucket.name`, `ServiceAccount.pulumiName`, and Group email are plain strings.
   IAM and child resources use those strings and `dependsOn` instead of re-reading them through `Output.flatMap`.
 - change: `DnsZone` returns resources as the zone, then `registrationOrder`.

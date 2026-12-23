@@ -27,8 +27,8 @@ object Bucket:
 final class Bucket(
   project: Project,
   val name: NonEmptyString,
-  location: String,
-  storageClass: String = "STANDARD",
+  location: BucketLocation,
+  storageClass: StorageClass = StorageClass.Standard,
   forceDestroy: Boolean = false,
   website: Bucket.Website = Bucket.Website.NoWebsite,
   isPublic: Boolean = false,
@@ -50,8 +50,8 @@ final class Bucket(
     project = project.id,
     // Pulumi name and GCS name are this same string. state.$domain has no type prefix.
     name = name,
-    storageClass = storageClass,
-    location = location,
+    storageClass = storageClass.value,
+    location = location.value,
     // Public reads are the BucketIam binding. Private buckets enforce prevention
     // so a later allUsers grant cannot make them public.
     publicAccessPrevention = Names.publicAccessPrevention(isPublic),

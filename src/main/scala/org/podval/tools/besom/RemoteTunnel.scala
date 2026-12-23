@@ -26,10 +26,11 @@ final class RemoteTunnel(
   name: String,
   hostname: String,
   zone: DnsZone,
-  service: String
+  service: TunnelService
 )(using ctx: Context, cloudFlare: CloudFlare) extends WithResources:
 
-  private val ingress = Names.remoteTunnelIngress(hostname, service)
+  private val label: String = ZoneLabel.parse(hostname, zone.domain).value
+  private val ingress = Names.remoteTunnelIngress(hostname, service.value)
 
   // Direct call, so preview registers the secret. 32 bytes. base64 is standard encoding.
   private val secretBytes: Output[RandomBytes] = RandomBytes(
@@ -63,7 +64,7 @@ final class RemoteTunnel(
   )
 
   private val cname: Output[DnsRecord] =
-    zone.proxiedCname(Names.dnsLabel(hostname, zone.domain), tunnel.id.map(Names.tunnelCnameTarget))
+    zone.proxiedCname(label, tunnel.id.map(Names.tunnelCnameTarget))
 
   // Secret stack output material. Output.secret so a plain preview does not print it,
   // including when the random base64 output is not itself marked secret.

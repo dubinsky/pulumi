@@ -3,7 +3,7 @@ package org.podval.tools.besom
 // Steps of one DnsZone.
 // Names.registrationOrder is when the direct calls inside resources register.
 // DnsZone.resources returns Zone, then that sequence.
-// Zone is only in the returned sequence: Zone(...) already ran in the class body.
+// Zone is not a step: Zone(...) already ran in the class body.
 // ExtraCnames may also register the bucket Flexible SSL ruleset.
 // Redirects is the redirect ruleset. It registers last.
 private[besom] enum ZoneStep derives CanEqual:
@@ -16,4 +16,3 @@ private[besom] enum ZoneStep derives CanEqual:
   case Dnssec
   case Caa
   case Redirects
-  case Zone
