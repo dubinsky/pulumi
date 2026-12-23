@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- change: the sample stack file does not set `gcp:version` or `cloudflare:version`.
+  `PluginVersionsTest` checks that those keys stay absent.
 - change: the library publishes Besom as `api`.
   The sample and the stacks depend on this library and do not repeat the Besom coordinates.
 - README uses a live Maven Central badge and `<version>` in the sample library coordinate.

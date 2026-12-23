@@ -67,3 +67,10 @@ final class PluginVersionsTest extends AnyFunSuite:
     ))
     assert(!text("domain-infra/besom/settings.gradle").contains("oss.sonatype.org"))
     assert(!text("domain-infra/besom/settings.gradle").contains("mavenLocal()"))
+
+  test("sample stack config does not pin provider plugin versions"):
+    val sample = text("domain-infra/besom/Pulumi.dev.yaml")
+    assert(sample.contains("gcp:project:"))
+    assert(!sample.contains("gcp:version"))
+    assert(!sample.contains("cloudflare:version"))
+    assert(!sample.contains("random:version"))
