@@ -561,6 +561,11 @@ A read-only preview token uses the Read form of those three, plus Zone Read, DNS
 Redirect Read, and Config Rules Read.
 Preview does not read the tunnel token from Cloudflare, so Tunnel Edit is not required for `pulumi preview` or
 `preview --refresh`.
+Consumer pull requests can call `.github/workflows/pulumi-preview.yaml`.
+That workflow runs `pulumi preview --stack dev --diff --non-interactive` with the same CI secrets as `pulumi-up.yaml`,
+comments the diff on the pull request, and succeeds when the preview itself succeeds.
+A non-empty diff does not fail the job.
+The workflow never runs `pulumi up`, `refresh`, `import`, or state surgery.
 This library does not change any token or any GCP service-account role.
 No GCP role is added for this.
 `terraform` and `grok-bot` keep the roles they already have.

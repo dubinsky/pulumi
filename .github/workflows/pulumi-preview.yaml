@@ -1,0 +1,162 @@
+name: Pulumi preview
+on:
+  workflow_call:
+    secrets:
+      TERRAFORM_GOOGLE_CREDENTIALS:
+        required: true
+      CLOUDFLARE_API_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  preview:
+    name: Preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: pulumi-preview-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - name: Check out composite
+        id: composites
+        uses: dubinsky/podval-gradle/.github/actions/composite-checkout@248ede356f5b0ea60153bc64d40c4074fee63587 # v0.10.0
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install Pulumi CLI
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://get.pulumi.com/releases/sdk/pulumi-v3.278.0-linux-x64.tar.gz" -o /tmp/pulumi.tar.gz
+          echo "bc1b25c6ae82793ba1f0b890b2a6c0d380652694e42e8a2556736071eda9f583  /tmp/pulumi.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/pulumi.tar.gz -C "$HOME"
+          echo "$HOME/pulumi" >> "$GITHUB_PATH"
+          test "$("$HOME/pulumi/pulumi" version)" = "v3.278.0"
+
+      - name: Install Scala language plugin
+        run: |
+          set -euo pipefail
+          tarball=/tmp/pulumi-language-scala-v0.5.2-linux-amd64.tar.gz
+          curl -fsSL \
+            "https://github.com/VirtusLab/besom/releases/download/v0.5.2/pulumi-language-scala-v0.5.2-linux-amd64.tar.gz" \
+            -o "$tarball"
+          echo "8c8c8ba27cec2a60872fccd1d953a8d5fc55f19391b761b45e20596a3642b4d6  ${tarball}" | sha256sum -c -
+          pulumi plugin install language scala 0.5.2 --file "$tarball"
+          test -x "${HOME}/.pulumi/plugins/language-scala-v0.5.2/pulumi-language-scala"
+          pulumi plugin ls --color never \
+            | tee /dev/stderr \
+            | awk '$1 == "scala" && $2 == "language" && $3 == "0.5.2" { found = 1 } END { exit !found }'
+
+      - name: pulumi preview
+        id: preview
+        working-directory: ${{ steps.composites.outputs.working-directory }}
+        env:
+          GOOGLE_CREDENTIALS: ${{ secrets.TERRAFORM_GOOGLE_CREDENTIALS }}
+          GOOGLE_CLOUD_KEYFILE_JSON: ${{ secrets.TERRAFORM_GOOGLE_CREDENTIALS }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Actions drops an empty env value, and an unset passphrase makes the CLI prompt.
+          export PULUMI_CONFIG_PASSPHRASE=
+          name=$(awk '/^name: / { print $2; exit }' Pulumi.yaml)
+          test -n "$name"
+          pulumi stack select "organization/${name}/dev"
+          # A non-empty diff is reported on the pull request. The job fails only when preview itself fails.
+          # Do not require an empty diff. Do not run up, refresh, import, or state surgery.
+          set +e
+          pulumi preview --stack dev --diff --non-interactive --color never > /tmp/pulumi-preview.txt 2>&1
+          status=$?
+          set -e
+          cat /tmp/pulumi-preview.txt
+          echo "status=${status}" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - name: Comment the preview on the pull request
+        if: always() && github.event.pull_request.number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_STATUS: ${{ steps.preview.outputs.status }}
+          PREVIEW_OUTCOME: ${{ steps.preview.outcome }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import tempfile
+
+          marker = "<!-- pulumi-preview -->"
+          repo = os.environ["GITHUB_REPOSITORY"]
+          number = os.environ["GITHUB_EVENT_PATH"]
+          with open(number, encoding="utf-8") as handle:
+              event = json.load(handle)
+          pr = event["pull_request"]["number"]
+          status = os.environ.get("PREVIEW_STATUS") or ""
+          outcome = os.environ.get("PREVIEW_OUTCOME") or ""
+          path = "/tmp/pulumi-preview.txt"
+          try:
+              with open(path, encoding="utf-8", errors="replace") as handle:
+                  preview = handle.read()
+          except FileNotFoundError:
+              preview = "pulumi preview did not write output.\n"
+          limit = 60000
+          if len(preview) > limit:
+              preview = preview[:limit] + "\n\n… truncated …\n"
+          conclusion = "preview completed" if outcome == "success" else "preview failed"
+          body = (
+              f"{marker}\n"
+              f"## pulumi preview\n\n"
+              f"Read-only `pulumi preview --stack dev --diff --non-interactive`.\n"
+              f"Result: {conclusion}"
+              + (f" (exit {status})" if status else "")
+              + ".\n"
+              "A non-empty diff does not fail this job.\n\n"
+              "```\n"
+              f"{preview.rstrip()}\n"
+              "```\n"
+          )
+
+          def gh(args, check=True):
+              proc = subprocess.run(
+                  ["gh", *args],
+                  check=False,
+                  text=True,
+                  stdout=subprocess.PIPE,
+                  stderr=subprocess.PIPE,
+              )
+              if check and proc.returncode != 0:
+                  raise SystemExit(proc.stderr or proc.stdout or proc.returncode)
+              return proc
+
+          listed = gh([
+              "api",
+              f"repos/{repo}/issues/{pr}/comments",
+              "--paginate",
+          ])
+          comments = json.loads(listed.stdout or "[]")
+          existing = next(
+              (comment for comment in comments if (comment.get("body") or "").startswith(marker)),
+              None,
+          )
+          handle = tempfile.NamedTemporaryFile("w", delete=False, encoding="utf-8")
+          json.dump({"body": body}, handle)
+          handle.close()
+          if existing is None:
+              gh(["api", f"repos/{repo}/issues/{pr}/comments", "--input", handle.name])
+          else:
+              gh([
+                  "api",
+                  "--method", "PATCH",
+                  f"repos/{repo}/issues/comments/{existing['id']}",
+                  "--input", handle.name,
+              ])
+          PY
