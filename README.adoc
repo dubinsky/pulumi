@@ -136,7 +136,7 @@ $ gcloud services enable serviceusage.googleapis.com
 
 # create a Service Account for the infrastructure work
 $ gcloud iam service-accounts create terraform \
-  --display-name="terraform" --description="Service Account for Pulumi"
+  --display-name="Pulumi" --description="Service Account for Pulumi"
 
 # obtain the organization id (org_id)
 $ gcloud organizations list

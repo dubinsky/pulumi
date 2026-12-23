@@ -19,8 +19,8 @@ final class StackExportsTest extends AnyFunSuite:
     ))
     Main.requireDistinctServices(Main.defaultInfraProjectServiceNames)
 
-  test("default terraform organization roles"):
-    assert(Main.defaultTerraformServiceAccountOrganizationRoles == Seq(
+  test("default Pulumi organization roles"):
+    assert(Main.defaultPulumiServiceAccountOrganizationRoles == Seq(
       "billing.admin",
       "compute.admin",
       "iam.organizationRoleAdmin",
