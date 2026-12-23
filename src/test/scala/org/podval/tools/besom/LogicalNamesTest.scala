@@ -309,21 +309,16 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.projectServiceName("sample-firebase", "identitytoolkit") ==
       "project:sample-firebase/service:identitytoolkit")
 
-  test("registration order and the previous returned Seq are not the same"):
+  test("registration order does not include Zone"):
     import ZoneStep.*
-    // Verifications register inside Mail. These sequences do not grow for them.
+    // Verifications register inside Mail. This sequence does not grow for them.
     assert(Names.registrationOrder == Seq(
       Mail, ExtraCnames, ApexAndWww, AlwaysHttps, MinTls, Ssl, Dnssec, Caa, Redirects
     ))
-    assert(Names.returnedOrder == Seq(
-      Zone, MinTls, Ssl, Dnssec, AlwaysHttps, ExtraCnames, ApexAndWww, Redirects, Mail, Caa
-    ))
     assert(!Names.registrationOrder.contains(Zone))
-    assert(Names.returnedOrder.head == Zone)
     val zoneStep = intercept[IllegalStateException](Names.zoneRegistersInClassBody)
     assert(zoneStep.getMessage ==
       "zone registers in the DnsZone class body, during dnsZones(), before resources runs")
-    assert(Names.returnedOrder.filter(_ != Zone).toSet == Names.registrationOrder.toSet)
 
   test("mail: DKIM zones keep the caller text; the others refuse spoofing"):
     val caller = """"v=DKIM1; k=rsa; p=abc" "def""""

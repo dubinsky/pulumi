@@ -94,9 +94,7 @@ final class DnsZone(
   //
   // registrationOrder is when these direct calls register. The returned Seq is Zone, then
   // that same registrationOrder. zone is only in the returned Seq: Zone(...) already ran
-  // in the class body, during dnsZones(). Building along returnedOrder would register the
-  // children at the wrong time. returnedOrder stays until a live preview of this return
-  // order is empty.
+  // in the class body, during dnsZones(). Constructors still run in registrationOrder.
   override protected def build(): Seq[Output[?]] = {
     // Alias, then www == GOOGLEHOSTED. Records, the host redirect, and Always Use HTTPS share this value.
     // It registers nothing, so it is not a step in registrationOrder.
