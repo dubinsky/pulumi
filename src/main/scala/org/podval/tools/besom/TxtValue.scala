@@ -15,18 +15,19 @@ object TxtValue:
       throw IllegalArgumentException("TXT value is not already quoted")
     value
 
-  private def escapeChar(c: Char): String = c match
-    case '"' => "\\\""
-    case '\\' => "\\\\"
-    case other => other.toString
+  private def escapeCodePoint(codePoint: Int): String =
+    if codePoint == '"' then "\\\""
+    else if codePoint == '\\' then "\\\\"
+    else new String(Character.toChars(codePoint))
 
   private def chunks(raw: String): Seq[String] =
     if raw.isEmpty then Seq("")
     else
+      val codePoints = raw.codePoints().toArray.toSeq
       val (done, current) =
-        raw.foldLeft((Vector.empty[String], "")) { (acc, c) =>
+        codePoints.foldLeft((Vector.empty[String], "")) { (acc, codePoint) =>
           val (done, current) = acc
-          val escaped = escapeChar(c)
+          val escaped = escapeCodePoint(codePoint)
           if current.length + escaped.length > maxChunk && current.nonEmpty then
             (done :+ current, escaped)
           else
