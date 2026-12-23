@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- change: rename the remaining `terraform` Scala identifiers to Pulumi.
+  `displayName` is `Pulumi`. The service account id stays `terraform`.
 - feat: `Bucket` accepts `mainPageSuffix` and `versioning`.
   Unset fields are omitted so existing buckets do not diff.
   The Pulumi state bucket enables object versioning.
@@ -21,7 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - change: private buckets set `publicAccessPrevention` to `enforced`. Public website buckets keep `inherited`.
 - Pushing a `v*` tag no longer starts Maven Central publication.
   `publish.yaml` (`workflow_dispatch` on `master`) is the publishing entry.
-- feat: `infraProjectServiceNames` and `terraformServiceAccountOrganizationRoles` default to the lists the stacks shared.
+- feat: `infraProjectServiceNames` and `pulumiServiceAccountOrganizationRoles` default to the lists the stacks shared.
   A stack extends a list with `super`.
   A repeated service name fails before `Project` registers the services.
 - feat: `StackExports` is a `WithResources`.

@@ -48,17 +48,17 @@ abstract class Main(
       versioning = Some(true)
     )
 
-    val terraformServiceAccount: ServiceAccount = ServiceAccount(
+    val pulumiServiceAccount: ServiceAccount = ServiceAccount(
       project = infraProject,
       id = "terraform",
-      displayName = "terraform",
+      displayName = "Pulumi",
       description = "Service Account for Pulumi",
-      organizationRoles = terraformServiceAccountOrganizationRoles,
+      organizationRoles = pulumiServiceAccountOrganizationRoles,
       projectRoles = Seq.empty
     )
 
     // Read-only identity for pulumi preview and preview --refresh.
-    // Organization roles are grokBotServiceAccountOrganizationRoles, not the terraform list.
+    // Organization roles are grokBotServiceAccountOrganizationRoles, not the pulumi list.
     // iam.serviceAccountViewer covers keys.get, so this account is not a key admin of itself.
     val grokBotServiceAccount: ServiceAccount = ServiceAccount(
       project = infraProject,
@@ -75,7 +75,7 @@ abstract class Main(
       accountPulumiName = Names.serviceAccountPulumiName("grok-bot", infraProjectId),
       account = grokBotServiceAccount.account,
       keyAdmins = Seq(
-        "terraform" -> terraformServiceAccount.account
+        "terraform" -> pulumiServiceAccount.account
       )
     )
 
@@ -114,7 +114,7 @@ abstract class Main(
       Seq(
         stateBucket,
         infraProject,
-        terraformServiceAccount,
+        pulumiServiceAccount,
         grokBotServiceAccount,
         grokBotKey,
         grokBotStateBucketRead,
@@ -145,13 +145,13 @@ abstract class Main(
   // requireDistinctServices rejects a repeated name before Project registers the services.
   def infraProjectServiceNames: Seq[String] = Main.defaultInfraProjectServiceNames
 
-  // Shared terraform organization roles. A stack filters or replaces this list
-  // (`super.terraformServiceAccountOrganizationRoles.filterNot(_ == "compute.admin")`).
+  // Shared Pulumi organization roles. A stack filters or replaces this list
+  // (`super.pulumiServiceAccountOrganizationRoles.filterNot(_ == "compute.admin")`).
   // Unprefixed; OrganizationIam calls Names.iamRole.
-  def terraformServiceAccountOrganizationRoles: Seq[String] =
-    Main.defaultTerraformServiceAccountOrganizationRoles
+  def pulumiServiceAccountOrganizationRoles: Seq[String] =
+    Main.defaultPulumiServiceAccountOrganizationRoles
 
-  // Read-only organization roles. A consumer overrides this the same way as the terraform list.
+  // Read-only organization roles. A consumer overrides this the same way as the Pulumi list.
   // Unprefixed; OrganizationIam calls Names.iamRole. The state-bucket object read is not in this list.
   def grokBotServiceAccountOrganizationRoles: Seq[String] = Seq(
     "browser",
@@ -222,7 +222,7 @@ object Main:
     "storage-component"
   )
 
-  private[besom] val defaultTerraformServiceAccountOrganizationRoles: Seq[String] = Seq(
+  private[besom] val defaultPulumiServiceAccountOrganizationRoles: Seq[String] = Seq(
     "billing.admin",
     "compute.admin",
     "iam.organizationRoleAdmin",
