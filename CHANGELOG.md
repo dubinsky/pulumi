@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   `Record`, `Email`, `ZoneLabel`, `Hostname`, `UriPath`, and closed enums replace the corresponding strings.
   `Names` re-exports `ZoneRecords`, `RedirectRules`, `TunnelToken`, `AccessNames`, and `GcpNames`.
   Inline Pulumi names stay on `Names`. `TxtValue` is a separate change.
+- change: `TxtValue` quotes, escapes, and splits TXT content once.
+  SPF, DMARC, and verification records use the raw value.
+  DKIM still accepts the already-quoted caller text so live bytes stay unchanged.
 - change: `Project.id`, `Bucket.name`, `ServiceAccount.pulumiName`, and Group email are plain strings.
   IAM and child resources use those strings and `dependsOn` instead of re-reading them through `Output.flatMap`.
 - change: `DnsZone` returns resources as the zone, then `registrationOrder`.
