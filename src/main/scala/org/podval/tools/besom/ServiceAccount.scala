@@ -6,12 +6,13 @@ import besom.{Context, Output}
 // pulumi import "gcp:serviceaccount/account:Account" "serviceAccount:<id>@<project id>" "projects/<project id>/serviceAccounts/<id>@<project id>.iam.gserviceaccount.com"
 final class ServiceAccount(
   project: Project,
-  val id: String,
+  accountId: ServiceAccountId,
   displayName: String,
   description: String,
   organizationRoles: Seq[String],
   projectRoles: Seq[String]
 )(using ctx: Context, gcp: Gcp) extends WithResources:
+  val id: String = accountId.value
 
   val pulumiName: String = Names.serviceAccountPulumiName(id, project.id)
   val member: String = Names.serviceAccountMemberName(id, project.id)

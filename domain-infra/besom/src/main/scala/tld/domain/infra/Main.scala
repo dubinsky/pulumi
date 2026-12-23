@@ -1,7 +1,7 @@
 package tld.domain.infra
 
 import besom.Context
-import org.podval.tools.besom.{CloudFlare, DnsZone, Gcp, Group, Project, User, WithResources}
+import org.podval.tools.besom.{CloudflareAccountId, CloudFlare, DnsZone, Gcp, Group, Project, ProjectId, User, WithResources}
 
 // Subclass Main and fill the hooks. This object does not define main.
 // Main.main is Pulumi.run, and application.mainClass names this object.
@@ -9,10 +9,10 @@ import org.podval.tools.besom.{CloudFlare, DnsZone, Gcp, Group, Project, User, W
 // The program does not write that file.
 object Main extends org.podval.tools.besom.Main(
   domain = "domain.tld",
-  infraProjectId = "domain-infra",
+  infraProjectId = ProjectId("domain-infra"),
   infraProjectName = "Domain Cloud Infrastructure",
   stateBucketLocation = "us-east1",
-  cloudFlareAccountId = "cloudflare-account-id"
+  cloudFlareAccountId = CloudflareAccountId("0123456789abcdef0123456789abcdef")
 ):
   override def administrators(using gcp: Gcp): Seq[User] = Seq(User.user("admin"))
 
