@@ -217,13 +217,16 @@ Setup also requires Gradle build files for the project:
 - link:domain-infra/besom/gradle.properties[gradle.properties] (`scalaVersion=3.10.1`, the same Scala as this
   repository)
 
-In `build.gradle`, we declare dependencies:
+In `build.gradle`, we declare the library:
+
+- this library, via `includeBuild` of this repository (`../..` from `domain-infra/besom`)
+
+The library publishes these Besom dependencies as `api`, so a stack does not repeat the coordinates:
 
 - `org.virtuslab:besom-core_3:0.5.2`
 - `org.virtuslab:besom-gcp_3:9.0.0-core.0.5`
 - `org.virtuslab:besom-cloudflare_3:6.20.0-core.0.5`
-- `org.virtuslab:besom-random_3:4.18.2-core.0.5` when the stack uses `RemoteTunnel`
-- this library, via `includeBuild` of this repository (`../..` from `domain-infra/besom`)
+- `org.virtuslab:besom-random_3:4.18.2-core.0.5`
 
 The sample requests `org.podval.tools:org.podval.tools.pulumi:<version>` and that `includeBuild` substitutes this checkout.
 The three stacks still write that Maven coordinate and substitute the checkout.

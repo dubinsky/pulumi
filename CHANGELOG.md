@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- change: the library publishes Besom as `api`.
+  The sample and the stacks depend on this library and do not repeat the Besom coordinates.
 - README uses a live Maven Central badge and `<version>` in the sample library coordinate.
 - change: rename the remaining `terraform` Scala identifiers to Pulumi.
   `displayName` is `Pulumi`. The service account id stays `terraform`.
