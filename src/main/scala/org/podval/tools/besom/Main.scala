@@ -8,7 +8,7 @@ abstract class Main(
   // name uses it outside any flatMap so preview shows the key.
   infraProjectId: ProjectId,
   infraProjectName: String,
-  stateBucketLocation: String,
+  stateBucketLocation: BucketLocation,
   cloudFlareAccountId: CloudflareAccountId,
   billingAccountDisplayName: String = "My Billing Account",
   // None looks the account up by display name. Some is the billing account id.

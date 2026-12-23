@@ -24,7 +24,7 @@ object DnsZone:
     domain: String,
     canonical: String
   )(using Context, CloudFlare): DnsZone =
-    DnsZone(domain = domain, www = canonical, alias = true)
+    DnsZone(domain = domain, web = Web.Alias(canonical))
 
   /** DMARC `p=` value. `rua` is a mailbox; the library writes `rua=mailto:` plus that address.
     * Default empty. Workspace zones default to `None` with no `rua`. Names with no mail default
@@ -35,8 +35,7 @@ object DnsZone:
     case Quarantine(rua: Option[String] = Option.empty)
     case Reject(rua: Option[String] = Option.empty)
 
-/** `www` is a CNAME target, or `DnsZone.GOOGLEHOSTED`, or (for `DnsZone.alias`) the canonical host.
-  * `proxied` does not imply Always Use HTTPS. Google origin emits HTTPS `on` without either flag.
+/** `web` selects the apex records, the host redirect, and Always Use HTTPS.
   * Extra CNAMEs stay DNS-only, except a `DnsZone.BUCKET` target, which is orange-cloud.
   * TTL `1` is Cloudflare automatic.
   * `DnsZone.BUCKET` (`c.storage.googleapis.com`) is a CNAME target for website buckets, not an apex mode.
@@ -45,18 +44,13 @@ object DnsZone:
   * `verifications` are extra apex TXT values. The library quotes them. Default empty.
   * `dmarc` overrides the path default: Workspace `p=none`, no mail `p=reject`, both with no `rua`.
   * Names with no mail also emit RFC 7505 null MX (`0 .`).
+  * `DnsZone.GOOGLEHOSTED` remains an extra-CNAME target. It is not an apex `www` sentinel.
   */
 final class DnsZone(
   val domain: String,
-  www: String,
+  web: Web,
   cnames: Seq[(String, String)] = Seq.empty,
   dkim: Option[String] = None,
-  /** Orange-cloud apex (`@`) and `www`. Extra `cnames` stay DNS-only, except `DnsZone.BUCKET`. */
-  proxied: Boolean = false,
-  /** Always Use HTTPS. `proxied` does not turn this on. Google origin and `alias` emit `on` without this flag. */
-  alwaysUseHttps: Boolean = false,
-  /** Auxiliary zone: do not CNAME to GitHub; redirect `@` and `www` to `www`. */
-  alias: Boolean = false,
   /** Exact-path 301s, same Single Redirect ruleset as a host redirect (one per phase). */
   pathRedirects: Seq[DnsZone.PathRedirect] = Seq.empty,
   /** Extra apex TXT values, raw. The library quotes them the way it quotes SPF and DMARC.
@@ -96,9 +90,12 @@ final class DnsZone(
   // that same registrationOrder. zone is only in the returned Seq: Zone(...) already ran
   // in the class body, during dnsZones(). Constructors still run in registrationOrder.
   override protected def build(): Seq[Output[?]] = {
-    // Alias, then www == GOOGLEHOSTED. Records, the host redirect, and Always Use HTTPS share this value.
+    // Web selects the apex records, the host redirect, and Always Use HTTPS.
     // It registers nothing, so it is not a step in registrationOrder.
-    val mode: ApexMode = Names.apexMode(alias, www)
+    val www: String = Web.www(web)
+    val proxied: Boolean = Web.proxied(web)
+    val alwaysUseHttps: Boolean = Web.alwaysUseHttps(web)
+    val mode: ApexMode = Web.apexMode(web)
 
     // Called in registrationOrder. Constructors run then, not when the returned Seq is built.
     def outputs(step: ZoneStep): Seq[Output[?]] = step match
@@ -171,9 +168,6 @@ final class DnsZone(
               Option.when(pathRules.nonEmpty)(Names.pathRulesetDescription(domain))
             )
           Seq(redirectRuleset(redirectRules, description))
-
-      case ZoneStep.Zone =>
-        Names.zoneRegistersInClassBody
 
     val constructed: Map[ZoneStep, Seq[Output[?]]] =
       Names.registrationOrder.map(step => step -> outputs(step)).toMap
