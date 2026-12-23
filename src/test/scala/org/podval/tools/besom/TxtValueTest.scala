@@ -13,6 +13,10 @@ final class TxtValueTest extends AnyFunSuite:
     assert(quoted == "\"" + ("a" * 255) + "\" \"" + "a" + "\"")
     val escaped = TxtValue.quoted("\\" * 200)
     assert(escaped == "\"" + ("\\\\" * 127) + "\" \"" + ("\\\\" * 73) + "\"")
+    val emoji = "😀"
+    val withEmoji = TxtValue.quoted(("a" * 254) + emoji)
+    assert(withEmoji == "\"" + ("a" * 254) + "\" \"" + emoji + "\"")
+    assert(withEmoji.contains(emoji))
 
   test("already-quoted DKIM keeps the caller bytes"):
     val caller = """"v=DKIM1; k=rsa; p=abc" "def""""
