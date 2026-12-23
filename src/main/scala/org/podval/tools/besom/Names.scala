@@ -307,10 +307,14 @@ private[besom] object Names:
   inline def serviceAccountPulumiName(id: String, projectId: String): String =
     s"serviceAccount:$id@$projectId"
 
-  // Provider member string for an Account. IAM registration passes principal.principalMember and does not call this.
+  // Provider member string for an Account. IAM registration uses this string.
   // The key id is the Pulumi name, not this string.
   def serviceAccountMemberName(id: String, projectId: String): String =
     s"serviceAccount:$id@$projectId.iam.gserviceaccount.com"
+
+  // GCP resource name for Key.serviceAccountId. Not the Pulumi name and not the IAM member.
+  def serviceAccountResourceName(id: String, projectId: String): String =
+    s"projects/$projectId/serviceAccounts/$id@$projectId.iam.gserviceaccount.com"
 
   inline def serviceAccountKeyAdminName(id: String, label: String): String =
     s"$id/keyAdmin:$label"

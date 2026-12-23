@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- change: `Project.id`, `Bucket.name`, `ServiceAccount.pulumiName`, and Group email are plain strings.
+  IAM and child resources use those strings and `dependsOn` instead of re-reading them through `Output.flatMap`.
 - change: `DnsZone` returns resources as the zone, then `registrationOrder`.
   Constructors still run in `registrationOrder`. `returnedOrder` is removed.
 - change: the sample stack file does not set `gcp:version` or `cloudflare:version`.

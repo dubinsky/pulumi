@@ -6,29 +6,50 @@ import besom.{Context, Output}
 // pulumi import "gcp:serviceaccount/account:Account" "serviceAccount:<id>@<project id>" "projects/<project id>/serviceAccounts/<id>@<project id>.iam.gserviceaccount.com"
 final class ServiceAccount(
   project: Project,
-  id: String,
+  val id: String,
   displayName: String,
   description: String,
   organizationRoles: Seq[String],
   projectRoles: Seq[String]
 )(using ctx: Context, gcp: Gcp) extends WithResources:
 
-  // Registers inside the flatMap, once project.project.projectId is known.
-  // Lifting Account(...) out changes that Output graph. Main and Bucket read this value.
+  val pulumiName: String = Names.serviceAccountPulumiName(id, project.id)
+  val member: String = Names.serviceAccountMemberName(id, project.id)
+  // GCP Key and key-admin IamMember take this resource name, not the Pulumi name.
+  val resourceName: String = Names.serviceAccountResourceName(id, project.id)
+
+  // Direct call. project.id is the constructor string. dependsOn keeps the account after the project.
+  // Main and Bucket read this value.
   val account: Output[Account] =
-    for
-      projectId <- project.project.projectId
-      result <- Account(Names.serviceAccountPulumiName(id, projectId), AccountArgs(
-        project = projectId,
-        accountId = id,
-        displayName = displayName,
-        description = description
-      ), ResourceOptions.gcp())
-    yield result
+    Account(Names.serviceAccountPulumiName(id, project.id), AccountArgs(
+      project = project.id,
+      accountId = id,
+      displayName = displayName,
+      description = description
+    ), ResourceOptions.gcpDependsOn(Seq(project.project)))
 
   override protected def build(): Seq[Output[?]] =
-    Seq(account) ++ WithResources(Seq(
-      OrganizationIam(account, organizationRoles),
-      ProjectIam(project, account, projectRoles)
-    ))
+    Seq(account) ++
+      IamBindings.eachStaticRole(pulumiName, organizationRoles) { (role, principalResourceName) =>
+        besom.api.gcp.organizations.IamMember(
+          Names.organizationIamName(principalResourceName, role),
+          besom.api.gcp.organizations.IamMemberArgs(
+            orgId = gcp.orgId,
+            member = member,
+            role = Names.iamRole(role)
+          ),
+          ResourceOptions.gcpDependsOn(Seq(account))
+        )
+      } ++
+      IamBindings.eachStaticRole(pulumiName, projectRoles) { (role, principalResourceName) =>
+        besom.api.gcp.projects.IamMember(
+          Names.projectIamName(project.id, principalResourceName, role),
+          besom.api.gcp.projects.IamMemberArgs(
+            project = project.id,
+            member = member,
+            role = Names.iamRole(role)
+          ),
+          ResourceOptions.gcpDependsOn(Seq(account, project.project))
+        )
+      }
 

@@ -2,7 +2,7 @@ package org.podval.tools.besom
 
 import besom.{CustomResourceOptions, InvokeOptions, Output}
 import besom.api.gcp.serviceaccount.IamMember
-import besom.internal.SpecResourceAlias
+import besom.internal.{Resource, SpecResourceAlias}
 
 // besom plugin versions. Resources use the default provider, so the version has to be
 // on each of them; the provider resource option does not cover them.
@@ -17,14 +17,21 @@ object ResourceOptions:
       ignoreChanges = ignoreChanges
     )
 
+  // dependsOn when a static id replaced the Output bind that used to order the resource.
+  // Not an overload of gcp: the first parameter would compete with ignoreChanges: String*.
+  // The same inline pin as gcp. NonEmptyString rejects a runtime val or a version parameter.
+  def gcpDependsOn(dependsOn: Seq[Output[Resource]], ignoreChanges: String*): CustomResourceOptions =
+    CustomResourceOptions(
+      version = PluginVersions.gcp,
+      dependsOn = dependsOn,
+      ignoreChanges = ignoreChanges
+    )
+
   // dependsOn for the service-account key. Not an overload of gcp: the first
   // parameter would compete with ignoreChanges: String*. The same inline pin as gcp.
   // NonEmptyString rejects a runtime val or a version parameter. Key-admin IamMembers stay on gcp().
   def gcpServiceAccountKey(dependsOn: Seq[Output[IamMember]]): CustomResourceOptions =
-    CustomResourceOptions(
-      version = PluginVersions.gcp,
-      dependsOn = dependsOn
-    )
+    gcpDependsOn(dependsOn)
 
   // InvokeOptions.version is a String, so the inline val is accepted there.
   def gcpInvoke(): InvokeOptions = InvokeOptions(version = Some(PluginVersions.gcp))

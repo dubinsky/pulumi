@@ -1,34 +1,31 @@
 package org.podval.tools.besom
 
 import besom.{Context, Output}
-import besom.api.gcp.serviceaccount.{Account, IamMember, IamMemberArgs, Key, KeyArgs}
+import besom.api.gcp.serviceaccount.{IamMember, IamMemberArgs, Key, KeyArgs}
 
 // JSON key for grok-bot. terraform@ creates it, so terraform@ needs key admin on this
 // account before the key resource. grok-bot does not: iam.serviceAccountViewer covers keys.get.
 // The provider returns the JSON base64-encoded. credentials is the decoded JSON, a secret
 // Output. Main exports it as grokBotKey. The program does not write a file.
 final class ServiceAccountKey(
-  accountPulumiName: String,
-  account: Output[Account],
-  keyAdmins: Seq[(String, Output[Account])]
+  account: ServiceAccount,
+  keyAdmins: Seq[(String, ServiceAccount)]
 )(using ctx: Context) extends WithResources:
 
-  // Register these during preview. A for-comprehension would wait for the account name and the
-  // preview would not show the key. ResourceOptions.gcpServiceAccountKey passes these as dependsOn, so the
-  // key is still created after key admin is granted.
+  // Register these during preview. dependsOn keeps the key after key admin is granted.
   private val keyAdminMembers: Seq[Output[IamMember]] =
     keyAdmins.map { (label, admin) =>
-      IamMember(Names.serviceAccountKeyAdminName(accountPulumiName, label), IamMemberArgs(
-        serviceAccountId = account.flatMap(_.name),
-        member = admin.flatMap(_.member),
+      IamMember(Names.serviceAccountKeyAdminName(account.pulumiName, label), IamMemberArgs(
+        serviceAccountId = account.resourceName,
+        member = admin.member,
         // Full role id. Names.iamRole would prepend roles/ again.
         role = "roles/iam.serviceAccountKeyAdmin"
-      ), ResourceOptions.gcp())
+      ), ResourceOptions.gcpDependsOn(Seq(account.account, admin.account)))
     }
 
   val key: Output[Key] =
-    Key(Names.serviceAccountKeyName(accountPulumiName), KeyArgs(
-      serviceAccountId = account.flatMap(_.name),
+    Key(Names.serviceAccountKeyName(account.pulumiName), KeyArgs(
+      serviceAccountId = account.resourceName,
       privateKeyType = "TYPE_GOOGLE_CREDENTIALS_FILE"
     ), ResourceOptions.gcpServiceAccountKey(keyAdminMembers))
 
