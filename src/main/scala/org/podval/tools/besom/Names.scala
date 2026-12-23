@@ -213,26 +213,50 @@ private[besom] object Names:
 
   private val spfRefuse: String = quoteTxt("v=spf1 -all")
   private val spfGoogle: String = quoteTxt("v=spf1 include:_spf.google.com ~all")
-  private val dmarcReject: String = quoteTxt("v=DMARC1; p=reject")
-  private val dmarcNone: String = quoteTxt("v=DMARC1; p=none")
   private val mxTarget: String = "smtp.google.com"
+  // RFC 7505: MX 0 . tells receivers the domain does not accept mail.
+  private val nullMxTarget: String = "."
+  private val nullMxPriority: Double = 0
 
-  // No Workspace mail: refuse spoofing on unused names.
+  def defaultDmarcPolicy(dkim: Boolean): DnsZone.DmarcPolicy =
+    if dkim then DnsZone.DmarcPolicy.None() else DnsZone.DmarcPolicy.Reject()
+
+  def dmarcTxt(policy: DnsZone.DmarcPolicy): String =
+    val (disposition, rua) = policy match
+      case DnsZone.DmarcPolicy.None(rua) => "none" -> rua
+      case DnsZone.DmarcPolicy.Quarantine(rua) => "quarantine" -> rua
+      case DnsZone.DmarcPolicy.Reject(rua) => "reject" -> rua
+    val body = rua match
+      case Some(mailbox) =>
+        if mailbox.isEmpty then
+          throw IllegalArgumentException("DMARC rua mailbox is empty")
+        s"v=DMARC1; p=$disposition; rua=mailto:$mailbox"
+      case None =>
+        s"v=DMARC1; p=$disposition"
+    quoteTxt(body)
+
+  // No Workspace mail: refuse spoofing on unused names, and publish null MX.
   // Some DKIM: the caller's TXT, quotes included, is not wrapped again.
+  // dmarc None keeps the path default. A caller policy replaces that default on either path.
   // verifications are raw apex TXT values. An empty list returns the mail records alone.
   // They are appended on both paths. The suffix keeps each one off the SPF Pulumi name.
   def mailRecords(
     domain: String,
     dkim: Option[String],
-    verifications: Seq[String] = Seq.empty
+    verifications: Seq[String] = Seq.empty,
+    dmarc: Option[DnsZone.DmarcPolicy] = None
   ): Seq[RecordSpec] =
     val spfAlias = Some(legacyApexTxtPulumiName(domain))
+    val dmarcContent = dmarcTxt(dmarc.getOrElse(defaultDmarcPolicy(dkim.isDefined)))
     val mail: Seq[RecordSpec] = dkim.fold(
       Seq(
         RecordSpec(
           "TXT", apexDnsName, spfRefuse, proxied = false, replaceCname = false, pulumiAlias = spfAlias
         ),
-        RecordSpec("TXT", dmarcDnsName, dmarcReject, proxied = false, replaceCname = false)
+        RecordSpec(
+          "MX", mxDnsName, nullMxTarget, proxied = false, replaceCname = false, priority = Some(nullMxPriority)
+        ),
+        RecordSpec("TXT", dmarcDnsName, dmarcContent, proxied = false, replaceCname = false)
       )
     )(content => Seq(
       RecordSpec(
@@ -240,7 +264,7 @@ private[besom] object Names:
       ),
       RecordSpec("TXT", dkimDnsName, content, proxied = false, replaceCname = false),
       RecordSpec("MX", mxDnsName, mxTarget, proxied = false, replaceCname = false, priority = Some(1)),
-      RecordSpec("TXT", dmarcDnsName, dmarcNone, proxied = false, replaceCname = false)
+      RecordSpec("TXT", dmarcDnsName, dmarcContent, proxied = false, replaceCname = false)
     ))
     if verifications.isEmpty then mail
     else mail ++ verifications.map(verificationRecord(domain, _))

@@ -486,7 +486,8 @@ My Profile), with `Edit` on all zones in the account:
 - DNSSEC on (Cloudflare is the registrar, so DS at the registry is automatic)
 - SSL/TLS encryption mode Full on every zone. Bucket website hosts still override that to Flexible.
 - Workspace mail: `smtp.google.com`, SPF, DKIM, DMARC `p=none`
-- Names with no mail: SPF `-all` and DMARC `p=reject`
+- Names with no mail: SPF `-all`, null MX (`0 .`), and DMARC `p=reject`
+- `DnsZone.dmarc` overrides the DMARC policy and optional `rua`. Defaults stay as above.
 
 File with the token goes into the same directory where GCP key resides; `.envrc` assigns its content to an environment
 variable `CLOUDFLARE_API_TOKEN`, from where it gets picked up by the Pulumi CloudFlare provider.
