@@ -1,13 +1,7 @@
 package org.podval.tools.besom
 
-import besom.{Context, Output}
-import besom.api.cloudflare.{Provider, ProviderArgs}
+import besom.Context
 
 final class CloudFlare(
   val accountId: String
-)(using ctx: Context):
-  val provider: Output[Provider] = Provider(
-    "provider:cloudflare",
-    ProviderArgs(),
-    ResourceOptions.cloudflare()
-  )
+)(using ctx: Context)

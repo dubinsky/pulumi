@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- change: drop the unused explicit `provider:gcp` and `provider:cloudflare` resources.
+  Resources already use the default provider and pin the plugin version on `ResourceOptions`.
+  The `project` stack export is the configured infra project id.
 - chore: CI runs `build` and `-p domain-infra/besom compileScala` as two `gradle-arguments` lines in the `build` job.
 - fix: extra CNAMEs whose target is `DnsZone.BUCKET` are orange-cloud. The zone gets a Configuration Rule that sets Flexible SSL on those hosts, so HTTPS terminates at Cloudflare and the origin stays HTTP.
 - change: private buckets set `publicAccessPrevention` to `enforced`. Public website buckets keep `inherited`.
