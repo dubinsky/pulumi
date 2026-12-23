@@ -471,7 +471,7 @@ To automate domain configuration, a CloudFlare **account-owned** API token is ne
 My Profile), with `Edit` on all zones in the account:
 
 - `Zone.Zone`
-- `Zone.Zone Settings` (Always Use HTTPS, minimum TLS 1.2)
+- `Zone.Zone Settings` (Always Use HTTPS, minimum TLS 1.2, SSL/TLS encryption mode Full)
 - `Zone.DNS` (records, including CAA / TXT / MX, and DNSSEC)
 - `Zone.Single Redirect` (auxiliary domains and Google-hosted apex 301s)
 - `Zone.Config Rules` (Flexible SSL on bucket-backed hostnames)
@@ -484,6 +484,7 @@ My Profile), with `Edit` on all zones in the account:
 - Website buckets (`DnsZone.BUCKET`, `c.storage.googleapis.com`): orange-cloud extra CNAME, plus a Configuration Rule that sets Flexible SSL on that host. Other extra CNAMEs stay DNS-only.
 - CAA `issue` / `issuewild` for `pki.goog` and `letsencrypt.org` (Universal SSL, Google, GitHub Pages)
 - DNSSEC on (Cloudflare is the registrar, so DS at the registry is automatic)
+- SSL/TLS encryption mode Full on every zone. Bucket website hosts still override that to Flexible.
 - Workspace mail: `smtp.google.com`, SPF, DKIM, DMARC `p=none`
 - Names with no mail: SPF `-all` and DMARC `p=reject`
 

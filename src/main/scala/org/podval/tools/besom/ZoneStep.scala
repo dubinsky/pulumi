@@ -12,6 +12,7 @@ private[besom] enum ZoneStep derives CanEqual:
   case ApexAndWww
   case AlwaysHttps
   case MinTls
+  case Ssl
   case Dnssec
   case Caa
   case Redirects
