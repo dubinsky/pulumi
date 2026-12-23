@@ -32,7 +32,7 @@ object DnsZone:
   * TTL `1` is Cloudflare automatic.
   * `DnsZone.BUCKET` (`c.storage.googleapis.com`) is a CNAME target for website buckets, not an apex mode.
   * A zone with bucket CNAMEs gets a Configuration Rule that sets Flexible SSL on those hosts,
-  * because a GCS website bucket serves HTTP only.
+  * because a GCS website bucket serves HTTP only. The zone SSL/TLS mode is Full.
   * `verifications` are extra apex TXT values. The library quotes them. Default empty.
   */
 final class DnsZone(
@@ -127,6 +127,9 @@ final class DnsZone(
 
       case ZoneStep.MinTls =>
         Seq(zoneSetting(Names.minTlsSettingId, Names.minTlsValue))
+
+      case ZoneStep.Ssl =>
+        Seq(zoneSetting(Names.sslSettingId, Names.sslValue))
 
       case ZoneStep.Dnssec =>
         Seq(ZoneDnssec(

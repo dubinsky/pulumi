@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- feat: every zone sets SSL/TLS encryption mode `ssl` to `full`.
+  Bucket website hosts still get Flexible SSL from the Configuration Rule, because a GCS website bucket serves HTTP only.
 - change: drop the unused explicit `provider:gcp` and `provider:cloudflare` resources.
   Resources already use the default provider and pin the plugin version on `ResourceOptions`.
   The `project` stack export is the configured infra project id.

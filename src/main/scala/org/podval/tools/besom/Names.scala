@@ -169,6 +169,7 @@ private[besom] object Names:
     ZoneStep.ApexAndWww,
     ZoneStep.AlwaysHttps,
     ZoneStep.MinTls,
+    ZoneStep.Ssl,
     ZoneStep.Dnssec,
     ZoneStep.Caa,
     ZoneStep.Redirects
@@ -180,6 +181,7 @@ private[besom] object Names:
   val returnedOrder: Seq[ZoneStep] = Seq(
     ZoneStep.Zone,
     ZoneStep.MinTls,
+    ZoneStep.Ssl,
     ZoneStep.Dnssec,
     ZoneStep.AlwaysHttps,
     ZoneStep.ExtraCnames,
@@ -268,6 +270,11 @@ private[besom] object Names:
   val alwaysUseHttpsSettingId: String = "always_use_https"
   val minTlsSettingId: String = "min_tls_version"
   val minTlsValue: String = "1.2"
+  // Zone SSL/TLS encryption mode. Full encrypts Cloudflare to the origin and does not
+  // require a publicly trusted origin certificate. Strict would. Bucket website hosts
+  // still override this to Flexible: a GCS website bucket serves HTTP only.
+  val sslSettingId: String = "ssl"
+  val sslValue: String = "full"
   val dnssecStatus: String = "active"
   val caaFlags: Int = 0
   // Cloudflare automatic TTL. CAA passes this Int. record widens it to Double, as `ttl = 1` did.

@@ -22,6 +22,7 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.zonePulumiName("archive.test") == "zone:archive.test")
     assert(Names.zoneSettingPulumiName("example.test", "always_use_https") == "zoneSetting:example.test:always_use_https")
     assert(Names.zoneSettingPulumiName("example.test", "min_tls_version") == "zoneSetting:example.test:min_tls_version")
+    assert(Names.zoneSettingPulumiName("example.test", "ssl") == "zoneSetting:example.test:ssl")
     assert(Names.zoneDnssecPulumiName("sample.test") == "zoneDnssec:sample.test")
 
   test("ruleset logical name and args"):
@@ -312,10 +313,10 @@ final class LogicalNamesTest extends AnyFunSuite:
     import ZoneStep.*
     // Verifications register inside Mail. These sequences do not grow for them.
     assert(Names.registrationOrder == Seq(
-      Mail, ExtraCnames, ApexAndWww, AlwaysHttps, MinTls, Dnssec, Caa, Redirects
+      Mail, ExtraCnames, ApexAndWww, AlwaysHttps, MinTls, Ssl, Dnssec, Caa, Redirects
     ))
     assert(Names.returnedOrder == Seq(
-      Zone, MinTls, Dnssec, AlwaysHttps, ExtraCnames, ApexAndWww, Redirects, Mail, Caa
+      Zone, MinTls, Ssl, Dnssec, AlwaysHttps, ExtraCnames, ApexAndWww, Redirects, Mail, Caa
     ))
     assert(!Names.registrationOrder.contains(Zone))
     assert(Names.returnedOrder.head == Zone)
@@ -445,9 +446,11 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.legacyApexTxtPulumiName(domain, "76a53435") !=
       Names.dnsRecordPulumiName(domain, "TXT", "@"))
 
-  test("every zone: min TLS 1.2, DNSSEC active, CAA flags 0 and ttl 1"):
+  test("every zone: min TLS 1.2, SSL full, DNSSEC active, CAA flags 0 and ttl 1"):
     assert(Names.minTlsSettingId == "min_tls_version")
     assert(Names.minTlsValue == "1.2")
+    assert(Names.sslSettingId == "ssl")
+    assert(Names.sslValue == "full")
     assert(Names.alwaysUseHttpsSettingId == "always_use_https")
     assert(Names.dnssecStatus == "active")
     assert(Names.caaFlags == 0)
