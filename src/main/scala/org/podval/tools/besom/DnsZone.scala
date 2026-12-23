@@ -28,8 +28,11 @@ object DnsZone:
 
 /** `www` is a CNAME target, or `DnsZone.GOOGLEHOSTED`, or (for `DnsZone.alias`) the canonical host.
   * `proxied` does not imply Always Use HTTPS. Google origin emits HTTPS `on` without either flag.
-  * Extra CNAMEs stay DNS-only. TTL `1` is Cloudflare automatic.
+  * Extra CNAMEs stay DNS-only, except a `DnsZone.BUCKET` target, which is orange-cloud.
+  * TTL `1` is Cloudflare automatic.
   * `DnsZone.BUCKET` (`c.storage.googleapis.com`) is a CNAME target for website buckets, not an apex mode.
+  * A zone with bucket CNAMEs gets a Configuration Rule that sets Flexible SSL on those hosts,
+  * because a GCS website bucket serves HTTP only.
   * `verifications` are extra apex TXT values. The library quotes them. Default empty.
   */
 final class DnsZone(
@@ -37,7 +40,7 @@ final class DnsZone(
   www: String,
   cnames: Seq[(String, String)] = Seq.empty,
   dkim: Option[String] = None,
-  /** Orange-cloud apex (`@`) and `www`. Extra `cnames` stay DNS-only. */
+  /** Orange-cloud apex (`@`) and `www`. Extra `cnames` stay DNS-only, except `DnsZone.BUCKET`. */
   proxied: Boolean = false,
   /** Always Use HTTPS. `proxied` does not turn this on. Google origin and `alias` emit `on` without this flag. */
   alwaysUseHttps: Boolean = false,
@@ -102,8 +105,14 @@ final class DnsZone(
         }
 
       case ZoneStep.ExtraCnames =>
-        for (name, target) <- this.cnames yield
-          record(Names.extraCname(name, target))
+        val records: Seq[Output[?]] =
+          for (name, target) <- this.cnames yield
+            record(Names.extraCname(name, target))
+        // Direct Ruleset call, same as Redirects. A new ZoneStep or a flatMap would
+        // overflow CognoMath's -Xss8m preview.
+        val bucketHosts: Seq[String] = Names.bucketCnameHosts(domain, this.cnames)
+        if bucketHosts.isEmpty then records
+        else records :+ bucketConfigRuleset(bucketHosts)
 
       case ZoneStep.ApexAndWww =>
         // 192.0.2.1 is TEST-NET-1; orange-cloud so Single Redirects can run.
@@ -192,6 +201,28 @@ final class DnsZone(
     ResourceOptions.cloudflare(Names.ignoreRulesetName)
   )
 
+  private def bucketConfigRuleset(hosts: Seq[String]): Output[Ruleset] = Ruleset(
+    name = Names.configRulesetPulumiName(domain),
+    args = RulesetArgs(
+      name = Names.rulesetEntrypointName,
+      description = Names.configRulesetDescription(domain),
+      kind = Names.rulesetKind,
+      zoneId = zoneId,
+      phase = Names.configRulesetPhase,
+      rules = hosts.map(bucketSslRule)
+    ),
+    ResourceOptions.cloudflare(Names.ignoreRulesetName)
+  )
+
+  private def bucketSslRule(host: String): RulesetRuleArgs = RulesetRuleArgs(
+    action = Names.configRuleAction,
+    description = Names.bucketSslRuleDescription(host),
+    expression = Names.hostMatchExpression(Seq(host)),
+    actionParameters = RulesetRuleActionParametersArgs(
+      ssl = Names.bucketSslMode
+    )
+  )
+
   private def pathRedirectRule(redirect: DnsZone.PathRedirect): RulesetRuleArgs =
     redirectRule(
       Names.pathRuleDescription(redirect.path, redirect.to),
@@ -235,7 +266,7 @@ final class DnsZone(
       opts = ResourceOptions.cloudflare()
     )
 
-  /** Orange-cloud CNAME. Constructor `cnames` stay DNS-only.
+  /** Orange-cloud CNAME. Constructor `cnames` stay DNS-only, except `DnsZone.BUCKET`.
     * `target` is an Output because a tunnel CNAME is `<uuid>.cfargotunnel.com`.
     * TTL is Cloudflare automatic. The caller includes this Output in its resources.
     */

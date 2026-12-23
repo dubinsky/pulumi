@@ -22,8 +22,9 @@ final class Bucket(
     name = name,
     storageClass = storageClass,
     location = location,
-    // Independent of isPublic. Public reads are the BucketIam binding.
-    publicAccessPrevention = "inherited",
+    // Public reads are the BucketIam binding. Private buckets enforce prevention
+    // so a later allUsers grant cannot make them public.
+    publicAccessPrevention = Names.publicAccessPrevention(isPublic),
     uniformBucketLevelAccess = true,
     forceDestroy = forceDestroy,
     // notFoundPage only. Games still has a TODO for mainPageSuffix; this library does not set it.
