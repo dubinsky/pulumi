@@ -12,25 +12,7 @@ jobs:
     permissions:
       contents: read
     uses: dubinsky/podval-gradle/.github/workflows/ci.yml@248ede356f5b0ea60153bc64d40c4074fee63587 # v0.10.0
-  compile-sample:
-    name: Compile sample
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Check out composite
-        id: composites
-        uses: dubinsky/podval-gradle/.github/actions/composite-checkout@248ede356f5b0ea60153bc64d40c4074fee63587 # v0.10.0
-
-      - name: Set up Java
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 25
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-
-      - name: Compile the sample
-        working-directory: ${{ steps.composites.outputs.working-directory }}
-        run: ./gradlew -p domain-infra/besom compileScala
+    with:
+      gradle-arguments: |
+        build
+        -p domain-infra/besom compileScala
