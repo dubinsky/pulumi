@@ -474,12 +474,14 @@ My Profile), with `Edit` on all zones in the account:
 - `Zone.Zone Settings` (Always Use HTTPS, minimum TLS 1.2)
 - `Zone.DNS` (records, including CAA / TXT / MX, and DNSSEC)
 - `Zone.Single Redirect` (auxiliary domains and Google-hosted apex 301s)
+- `Zone.Config Rules` (Flexible SSL on bucket-backed hostnames)
 
 `DnsZone` then manages:
 
 - GitHub Pages: orange-cloud CNAME `@` → `www` → `*.github.io` and Always Use HTTPS
 - Google Sites (`ghs.googlehosted.com`): orange-cloud dummy A on `@`, Single Redirect to `www`, `www` DNS-only
 - Auxiliary (`DnsZone.alias`): dummy A on `@`/`www`, Single Redirect to the canonical host
+- Website buckets (`DnsZone.BUCKET`, `c.storage.googleapis.com`): orange-cloud extra CNAME, plus a Configuration Rule that sets Flexible SSL on that host. Other extra CNAMEs stay DNS-only.
 - CAA `issue` / `issuewild` for `pki.goog` and `letsencrypt.org` (Universal SSL, Google, GitHub Pages)
 - DNSSEC on (Cloudflare is the registrar, so DS at the registry is automatic)
 - Workspace mail: `smtp.google.com`, SPF, DKIM, DMARC `p=none`
@@ -548,8 +550,8 @@ The provider also accepts `Cloudflare One Connectors` Edit or `Cloudflare One Co
 `Cloudflare Tunnel` Edit.
 One of those three is enough.
 
-A read-only preview token uses the Read form of those three, plus Zone Read, DNS Read, Zone Settings Read, and Single
-Redirect Read.
+A read-only preview token uses the Read form of those three, plus Zone Read, DNS Read, Zone Settings Read, Single
+Redirect Read, and Config Rules Read.
 Preview does not read the tunnel token from Cloudflare, so Tunnel Edit is not required for `pulumi preview` or
 `preview --refresh`.
 This library does not change any token or any GCP service-account role.

@@ -27,9 +27,14 @@ final class LogicalNamesTest extends AnyFunSuite:
   test("ruleset logical name and args"):
     assert(Names.rulesetPulumiName("alias.test") == "ruleset:alias.test")
     assert(Names.rulesetPulumiName("sample.test") == "ruleset:sample.test")
+    assert(Names.configRulesetPulumiName("alias.test") == "configRuleset:alias.test")
+    assert(Names.configRulesetPulumiName("sample.test") == "configRuleset:sample.test")
     assert(Names.rulesetEntrypointName == "default")
     assert(Names.rulesetPhase == "http_request_dynamic_redirect")
+    assert(Names.configRulesetPhase == "http_config_settings")
     assert(Names.rulesetKind == "zone")
+    assert(Names.configRuleAction == "set_config")
+    assert(Names.bucketSslMode == "flexible")
 
   test("ignoreChanges tokens"):
     assert(Names.ignoreInitialGroupConfig == "initialGroupConfig")
@@ -150,7 +155,7 @@ final class LogicalNamesTest extends AnyFunSuite:
       "dnsRecord:sample.test-CNAME-blog"
     )
 
-  test("mixed example.test and archive.test extra CNAMEs stay DNS-only"):
+  test("mixed example.test and archive.test extra CNAMEs: bucket targets are proxied"):
     assert(Names.bucketCname == "c.storage.googleapis.com")
     val podvalMode = Names.apexMode(alias = false, www = "site.example.test")
     assert(podvalMode == ApexMode.Ordinary)
@@ -593,10 +598,33 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.groupMembershipRoles(owner = true, manager = true) == List("MEMBER", "OWNER", "MANAGER"))
     assert(Names.objectViewerRole == "storage.objectViewer")
     assert(Names.objectAdminRole == "storage.objectAdmin")
+    assert(Names.publicAccessPreventionInherited == "inherited")
+    assert(Names.publicAccessPreventionEnforced == "enforced")
+    assert(Names.publicAccessPrevention(isPublic = true) == "inherited")
+    assert(Names.publicAccessPrevention(isPublic = false) == "enforced")
     assert(DnsZone.GOOGLEHOSTED == Names.googleHostedCname)
     assert(DnsZone.BUCKET == Names.bucketCname)
 
+  test("bucket extra CNAMEs keep declaration order and Flexible SSL rule text"):
+    val cnames = Seq(
+      "games" -> Names.bucketCname,
+      "blog" -> "blog.example.test.ghs.googlehosted.com",
+      "treasure-hunt" -> Names.bucketCname
+    )
+    assert(Names.bucketCnameLabels(cnames) == Seq("games", "treasure-hunt"))
+    assert(Names.bucketCnameHosts("sample.test", cnames) == Seq("games.sample.test", "treasure-hunt.sample.test"))
+    assert(Names.bucketCnameLabels(Seq("calendar" -> Names.googleHostedCname)).isEmpty)
+    assert(Names.bucketCnameHost("archive.test", "facsimiles") == "facsimiles.archive.test")
+    assert(Names.hostMatchExpression(Seq("facsimiles.archive.test")) ==
+      """(http.host eq "facsimiles.archive.test")""")
+    assert(Names.bucketSslRuleDescription("facsimiles.archive.test") == "facsimiles.archive.test Flexible SSL")
+    assert(Names.configRulesetDescription("archive.test") == "archive.test bucket website SSL")
+    assert(Names.extraCname("games", Names.bucketCname).proxied)
+    assert(!Names.extraCname("blog", "blog.example.test.ghs.googlehosted.com").proxied)
+
   private def assertExtra(domain: String, name: String, target: String, pulumiName: String): Unit =
     val spec = Names.extraCname(name, target)
-    assert(spec == Names.RecordSpec("CNAME", name, target, proxied = false, replaceCname = false))
+    assert(spec == Names.RecordSpec(
+      "CNAME", name, target, proxied = target == Names.bucketCname, replaceCname = false
+    ))
     assert(Names.dnsRecordPulumiName(domain, spec.typ, spec.name) == pulumiName)

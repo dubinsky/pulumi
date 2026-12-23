@@ -41,9 +41,13 @@ private[besom] object Names:
     s"dnsRecord:$domain-CNAME-$name"
 
   inline def rulesetPulumiName(domain: String): String = s"ruleset:$domain"
+  inline def configRulesetPulumiName(domain: String): String = s"configRuleset:$domain"
   val rulesetEntrypointName: String = "default"
   val rulesetPhase: String = "http_request_dynamic_redirect"
+  val configRulesetPhase: String = "http_config_settings"
   val rulesetKind: String = "zone"
+  val configRuleAction: String = "set_config"
+  val bucketSslMode: String = "flexible"
 
   val ignoreInitialGroupConfig: String = "initialGroupConfig"
   val ignoreCreateIgnoreAlreadyExists: String = "createIgnoreAlreadyExists"
@@ -116,9 +120,27 @@ private[besom] object Names:
           RecordSpec("CNAME", "www", www, proxied = proxied, replaceCname = false)
         )
 
-  // Extra CNAMEs stay DNS-only. A GOOGLEHOSTED or BUCKET target does not select an apex mode.
+  // Extra CNAMEs stay DNS-only, except a BUCKET target, which is orange-cloud.
+  // A GOOGLEHOSTED or BUCKET target does not select an apex mode.
   def extraCname(name: String, target: String): RecordSpec =
-    RecordSpec("CNAME", name, target, proxied = false, replaceCname = false)
+    RecordSpec("CNAME", name, target, proxied = target == bucketCname, replaceCname = false)
+
+  // Declaration order. Empty when the zone has no website-bucket CNAME.
+  def bucketCnameLabels(cnames: Seq[(String, String)]): Seq[String] =
+    cnames.collect { case (label, target) if target == bucketCname => label }
+
+  // Extra CNAME labels are relative. Configuration-rule http.host is the FQDN.
+  def bucketCnameHost(domain: String, label: String): String =
+    s"$label.$domain"
+
+  def bucketCnameHosts(domain: String, cnames: Seq[(String, String)]): Seq[String] =
+    bucketCnameLabels(cnames).map(label => bucketCnameHost(domain, label))
+
+  def bucketSslRuleDescription(host: String): String =
+    s"$host Flexible SSL"
+
+  def configRulesetDescription(domain: String): String =
+    s"$domain bucket website SSL"
 
   final case class HostRedirect(hosts: Seq[String], to: String) derives CanEqual
 
@@ -320,6 +342,14 @@ private[besom] object Names:
 
   val objectViewerRole: String = "storage.objectViewer"
   val objectAdminRole: String = "storage.objectAdmin"
+
+  val publicAccessPreventionInherited: String = "inherited"
+  val publicAccessPreventionEnforced: String = "enforced"
+
+  // Public website buckets inherit so the allUsers objectViewer binding can take effect.
+  // Private buckets enforce, so a later allUsers grant cannot make them public.
+  def publicAccessPrevention(isPublic: Boolean): String =
+    if isPublic then publicAccessPreventionInherited else publicAccessPreventionEnforced
 
   def userResourceName(localPart: String, domain: String): String =
     s"user:${mailbox(localPart, domain)}"

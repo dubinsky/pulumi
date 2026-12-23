@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 - chore: CI runs `build` and `-p domain-infra/besom compileScala` as two `gradle-arguments` lines in the `build` job.
+- fix: extra CNAMEs whose target is `DnsZone.BUCKET` are orange-cloud. The zone gets a Configuration Rule that sets Flexible SSL on those hosts, so HTTPS terminates at Cloudflare and the origin stays HTTP.
+- change: private buckets set `publicAccessPrevention` to `enforced`. Public website buckets keep `inherited`.
 - Pushing a `v*` tag no longer starts Maven Central publication.
   `publish.yaml` (`workflow_dispatch` on `master`) is the publishing entry.
 - feat: `infraProjectServiceNames` and `terraformServiceAccountOrganizationRoles` default to the lists the stacks shared.
