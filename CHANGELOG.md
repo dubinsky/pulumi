@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- README uses a live Maven Central badge and `<version>` in the sample library coordinate.
 - change: rename the remaining `terraform` Scala identifiers to Pulumi.
   `displayName` is `Pulumi`. The service account id stays `terraform`.
 - feat: `Bucket` accepts `mainPageSuffix` and `versioning`.
