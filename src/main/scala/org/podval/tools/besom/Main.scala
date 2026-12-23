@@ -44,7 +44,8 @@ abstract class Main(
     val stateBucket: Bucket = Bucket(
       project = infraProject,
       name = s"state.$domain",
-      location = stateBucketLocation
+      location = stateBucketLocation,
+      versioning = Some(true)
     )
 
     val terraformServiceAccount: ServiceAccount = ServiceAccount(

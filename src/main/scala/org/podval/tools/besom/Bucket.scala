@@ -2,7 +2,7 @@ package org.podval.tools.besom
 
 import besom.api.gcp.serviceaccount.Account
 import besom.{Context, NonEmptyString, Output}
-import besom.api.gcp.storage.inputs.BucketWebsiteArgs
+import besom.api.gcp.storage.inputs.{BucketVersioningArgs, BucketWebsiteArgs}
 import besom.api.gcp.storage.{BucketArgs, Bucket as BucketGCP}
 
 // pulumi import "gcp:storage/bucket:Bucket" "<name>" "<name>"
@@ -14,7 +14,11 @@ final class Bucket(
   forceDestroy: Boolean = false,
   notFoundPage: Option[String] = None,
   isPublic: Boolean = false,
-  serviceAccount: Option[ServiceAccount] = None
+  serviceAccount: Option[ServiceAccount] = None,
+  // Directory index. Games website buckets pass Some("index.html").
+  mainPageSuffix: Option[String] = None,
+  // None omits the field so an existing bucket does not diff. Main enables it on the state bucket.
+  versioning: Option[Boolean] = None
 )(using ctx: Context) extends WithResources:
   val bucket: Output[BucketGCP] = BucketGCP(name, BucketArgs(
     project = project.project.projectId,
@@ -27,10 +31,12 @@ final class Bucket(
     publicAccessPrevention = Names.publicAccessPrevention(isPublic),
     uniformBucketLevelAccess = true,
     forceDestroy = forceDestroy,
-    // notFoundPage only. Games still has a TODO for mainPageSuffix; this library does not set it.
-    website = notFoundPage.map(notFoundPage => BucketWebsiteArgs(
+    // Omit website when both pages are unset. AlterRebbe sets notFoundPage only.
+    website = Option.when(mainPageSuffix.isDefined || notFoundPage.isDefined)(BucketWebsiteArgs(
+      mainPageSuffix = mainPageSuffix,
       notFoundPage = notFoundPage
-    ))
+    )),
+    versioning = versioning.map(enabled => BucketVersioningArgs(enabled = enabled))
   ), ResourceOptions.gcp())
 
   override protected def build(): Seq[Output[?]] = {

@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- feat: `Bucket` accepts `mainPageSuffix` and `versioning`.
+  Unset fields are omitted so existing buckets do not diff.
+  The Pulumi state bucket enables object versioning.
 - feat: names with no mail emit RFC 7505 null MX (`0 .`).
   `DnsZone.dmarc` sets DMARC `p=` and optional `rua`. Defaults stay Workspace `p=none` and no-mail `p=reject`, both with no `rua`.
 - feat: every zone sets SSL/TLS encryption mode `ssl` to `full`.
