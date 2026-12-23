@@ -11,6 +11,8 @@ final class TxtValueTest extends AnyFunSuite:
     val raw = "a" * 256
     val quoted = TxtValue.quoted(raw)
     assert(quoted == "\"" + ("a" * 255) + "\" \"" + "a" + "\"")
+    val escaped = TxtValue.quoted("\\" * 200)
+    assert(escaped == "\"" + ("\\\\" * 127) + "\" \"" + ("\\\\" * 73) + "\"")
 
   test("already-quoted DKIM keeps the caller bytes"):
     val caller = """"v=DKIM1; k=rsa; p=abc" "def""""
