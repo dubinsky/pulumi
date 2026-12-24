@@ -546,7 +546,6 @@ $ pulumi up --target '<identity provider URN>'
 The Pulumi name is `accessIdentityProvider:<name>` (default `accessIdentityProvider:Google`).
 Besom then errors on the outputs of the resources it skipped.
 That error is harmless.
-The provider warns that an Access application cannot be destroyed through Terraform.
 
 Google OAuth web clients are not created in GCP.
 `gcp.iap.Client` is the IAP OAuth Admin API, shut down on 2026-03-19, and could not set a redirect URI.
