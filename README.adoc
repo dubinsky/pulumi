@@ -267,6 +267,11 @@ $ chmod 600 ../Keys/grok-bot-podval-infra.json
 `Keys` is created by hand.
 The Grok Bot computer keeps reading that file.
 It does not produce the file.
+`pulumi preview --refresh` with those credentials reads the Cloud Identity groups the stack manages.
+Each organization's `grok-bot` service account needs the Google Workspace admin role `Groups Reader` for that.
+The GCP organization roles on that account do not grant it.
+A new consumer assigns `Groups Reader` before relying on `pulumi preview --refresh`.
+`pulumi-preview.yaml` runs `pulumi preview` without `--refresh`, so that workflow does not read those groups.
 
 The sample is that one Scala file, in link:domain-infra/besom/src[domain-infra/besom/src].
 
