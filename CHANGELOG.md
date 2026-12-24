@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- docs: README and `GoogleAccessIdentityProvider` record the Cloudflare provider 6.20.0
+  Access planning bug and the `--target` workaround, and the Google Auth Platform
+  consent-screen scopes.
 
 ## [0.8.0] - 2026-12-24
 - docs: README records that each organization's `grok-bot` service account needs the Google Workspace

@@ -533,12 +533,31 @@ $ pulumi stack output --show-secrets cloudflaredGrampsToken > cloudflared-gramps
 The Access application is self-hosted, session `24h`, one identity provider, auto-redirect on.
 Its allow policy is an explicit email list (one include per address).
 
+Cloudflare provider `6.20.0` fails to plan an Access application whose `allowed_idps` points at an identity provider
+created in the same run.
+Apply the identity provider first:
+
+[source,shell]
+----
+$ pulumi stack --show-urns
+$ pulumi up --target '<identity provider URN>'
+----
+
+The Pulumi name is `accessIdentityProvider:<name>` (default `accessIdentityProvider:Google`).
+Besom then errors on the outputs of the resources it skipped.
+That error is harmless.
+The provider warns that an Access application cannot be destroyed through Terraform.
+
 Google OAuth web clients are not created in GCP.
 `gcp.iap.Client` is the IAP OAuth Admin API, shut down on 2026-03-19, and could not set a redirect URI.
 `gcp.iam.OauthClient` is a Workforce Identity Federation client, not an `accounts.google.com` client.
 The id and secret are Pulumi secret config, one name per web client.
 The Cloudflare Access client is shared by all Access apps in the account.
 Each origin app with its own Google sign-in gets its own name.
+
+The Google Auth Platform consent screen uses scopes `openid`, `email`, and `profile`.
+While the app is in Testing, each allowed Google account is a test user.
+Audience is External when a user is outside the Workspace.
 
 [source,shell]
 ----
