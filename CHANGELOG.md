@@ -6,10 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-24
 - docs: README records that each organization's `grok-bot` service account needs the Google Workspace
   admin role `Groups Reader` to refresh Cloud Identity groups.
   A new consumer assigns that role before relying on `pulumi preview --refresh`.
   `pulumi-preview.yaml` runs preview without `--refresh` and does not read those groups.
+- change: `settings.gradle` and the sample call `acceptBesomCoreVersions()`.
 - feat: reusable `pulumi-preview.yaml` runs a read-only preview for consumer pull requests.
   It uses the same CI secrets as `pulumi-up.yaml`.
   A non-empty diff is commented on the pull request and does not fail the job.

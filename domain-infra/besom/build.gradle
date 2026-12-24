@@ -11,7 +11,7 @@ application.mainClass = 'tld.domain.infra.Main'
 
 dependencies {
   // The library publishes Besom as api. This project depends on the library only.
-  implementation 'org.podval.tools:org.podval.tools.pulumi:0.7.0'
+  implementation 'org.podval.tools:org.podval.tools.pulumi:0.8.0'
 }
 
 idea {
