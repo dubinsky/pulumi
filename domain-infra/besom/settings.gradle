@@ -19,7 +19,9 @@ plugins {
   id 'org.podval.conventions.settings' version '0.6.0'
 }
 
-apply from: '../../gradle/besom-accept.settings.gradle'
+podvalSettings {
+  acceptBesomCoreVersions()
+}
 
 dependencyResolutionManagement {
   repositories {

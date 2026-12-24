@@ -66,16 +66,14 @@ final class PluginVersionsTest extends AnyFunSuite:
     }.get
     assert(found.isEmpty)
 
-  test("both settings files apply the one Besom version predicate"):
-    val predicate = "version ==~ /[0-9]+(\\.[0-9]+)*-core\\.[0-9]+(\\.[0-9]+)*/"
-    val shared = text("gradle/besom-accept.settings.gradle")
-    assert(shared.contains(predicate))
+  test("both settings files call acceptBesomCoreVersions"):
+    assert(text("settings.gradle").contains("acceptBesomCoreVersions()"))
     assert(!text("settings.gradle").contains("acceptVersionIf"))
-    assert(text("settings.gradle").contains("apply from: 'gradle/besom-accept.settings.gradle'"))
+    assert(!text("settings.gradle").contains("besom-accept.settings.gradle"))
+    assert(text("domain-infra/besom/settings.gradle").contains("acceptBesomCoreVersions()"))
     assert(!text("domain-infra/besom/settings.gradle").contains("acceptVersionIf"))
-    assert(text("domain-infra/besom/settings.gradle").contains(
-      "apply from: '../../gradle/besom-accept.settings.gradle'"
-    ))
+    assert(!text("domain-infra/besom/settings.gradle").contains("besom-accept.settings.gradle"))
+    assert(!Files.exists(root.resolve("gradle/besom-accept.settings.gradle")))
     assert(!text("domain-infra/besom/settings.gradle").contains("oss.sonatype.org"))
     assert(!text("domain-infra/besom/settings.gradle").contains("mavenLocal()"))
 
