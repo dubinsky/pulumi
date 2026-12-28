@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- chore: dependency updates
 - docs: README and `GoogleAccessIdentityProvider` record the Cloudflare provider 6.20.0
   Access planning bug and the `--target` workaround, and the Google Auth Platform
   consent-screen scopes.
