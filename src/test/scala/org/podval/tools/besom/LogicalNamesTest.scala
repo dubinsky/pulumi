@@ -316,6 +316,11 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Web.www(Web.GoogleSites) == Names.googleHostedCname)
     assert(Web.proxied(Web.GoogleSites) == false)
     assert(Web.alwaysUseHttps(Web.Alias("www.example.test")) == false)
+    val ghPages = Web.GitHubPages("example.github.io")
+    assert(Web.apexMode(ghPages) == ApexMode.Ordinary)
+    assert(Web.www(ghPages) == "example.github.io")
+    assert(Web.proxied(ghPages) == true)
+    assert(Web.alwaysUseHttps(ghPages) == true)
 
   test("mail: DKIM zones keep the caller text; the others refuse spoofing"):
     val caller = """"v=DKIM1; k=rsa; p=abc" "def""""

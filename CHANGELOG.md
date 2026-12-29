@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- change: move duplicate-service validation from `Main` into `Project` so every project rejects repeated services before registration.
+- feat: default `Web.GitHubPages` `proxied` and `alwaysUseHttps` to `true`, and add `DnsZone.aliases(canonical)(domains*)`.
+- feat: default `Main.groups`, `Main.resources`, `Group` membership/role lists and optional `displayName` (`Option[String] = None`), and `ServiceAccount` role lists.
+- change: add static `User` support (`ProjectIam(project, user, roles)` and `ProjectIam.users(project, users, roles)`) and `User(name)` / `User.all(names*)`; remove `User.user` and `User.userOutput`.
 - fix: skip `pulumi-preview.yaml` on Dependabot and fork pull requests, and do not fail the job when posting the PR comment fails.
 - test: lock Pulumi CLI, Besom language plugin, and `composite-checkout` parity across `pulumi-up.yaml` and `pulumi-preview.yaml`.
 - docs: fix the README Access `--target` bootstrap snippet, cross-reference `Groups Reader` in Catch-All, and set `CLOUDFLARE_API_TOKEN` in the sample `.envrc`.

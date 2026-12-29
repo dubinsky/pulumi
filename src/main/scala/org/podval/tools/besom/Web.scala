@@ -3,7 +3,7 @@ package org.podval.tools.besom
 /** Apex web mode. Each case carries only the options that apply to it. */
 enum Web derives CanEqual:
   /** GitHub Pages: CNAME `@` to `www` and `www` to `www`. */
-  case GitHubPages(www: String, proxied: Boolean, alwaysUseHttps: Boolean)
+  case GitHubPages(www: String, proxied: Boolean = true, alwaysUseHttps: Boolean = true)
   /** Google Sites origin: dummy A on `@`, DNS-only CNAME `www` to `ghs.googlehosted.com`. */
   case GoogleSites
   /** Auxiliary domain: dummy A on `@` and `www`, 301 to `canonical`. */

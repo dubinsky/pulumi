@@ -14,6 +14,8 @@ final class Project(
   autoCreateNetwork: Boolean = true
 )(using ctx: Context, gcp: Gcp) extends WithResources:
   val id: String = projectId.value
+  // Checked before ProjectGCP registers, so a repeated service fails before registering a second URN.
+  Project.requireDistinctServices(id, services)
   // Public. AlterRebbe reads projectId and number.
   val project: Output[ProjectGCP] = ProjectGCP(name = Names.projectPulumiName(id), ProjectArgs(
     orgId = gcp.orgId,
@@ -37,3 +39,10 @@ final class Project(
     Seq(project) ++
     serviceResources
   }
+
+object Project:
+  // First repeated name, in list order. names.diff(distinct) is the multiset excess.
+  private[besom] def requireDistinctServices(projectId: String, names: Seq[String]): Unit =
+    val duplicate = names.diff(names.distinct)
+    if duplicate.nonEmpty then
+      throw IllegalArgumentException(s"duplicate service in project $projectId: ${duplicate.head}")

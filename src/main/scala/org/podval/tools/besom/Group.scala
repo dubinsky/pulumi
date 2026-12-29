@@ -7,12 +7,12 @@ import besom.api.gcp.cloudidentity.{Group as GroupGCP, GroupArgs, GroupMembershi
 
 final class Group(
   name: String,
-  displayName: String,
   description: String,
-  owners: Seq[User],
+  displayName: Option[String] = None,
+  owners: Seq[User] = Seq.empty,
   managers: Seq[User] = Seq.empty,
-  members: Seq[User],
-  organizationRoles: Seq[String]
+  members: Seq[User] = Seq.empty,
+  organizationRoles: Seq[String] = Seq.empty
 )(using ctx: Context, gcp: Gcp) extends WithResources:
   // pulumi import "gcp:cloudidentity/group:Group" "group:<group email>" "groups/<group id #>"
   // Note: for members - "memberships", unlike Terraform ids where "members" is used!
@@ -27,7 +27,7 @@ final class Group(
     GroupGCP(
       Names.groupPulumiName(email),
       GroupArgs(
-        displayName = displayName,
+        displayName = displayName.getOrElse(name),
         description = description,
         groupKey = GroupGroupKeyArgs(id = email),
         labels = groupLabels,

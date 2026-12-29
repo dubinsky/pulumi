@@ -1,15 +1,13 @@
 package org.podval.tools.besom
 
-import besom.Output
-
 final case class User(name: String, domain: String) derives CanEqual:
   def email: String = Names.mailbox(name, domain)
   def resourceName: String = Names.userResourceName(name, domain)
 
 object User:
-  // All three programs call this. The shared call site is administrators.
-  // CognoMath also passes it as group owners and members. Returns User.
-  def user(name: String)(using gcp: Gcp): User = User(name, gcp.domain)
+  def apply(name: String)(using gcp: Gcp): User = User(name, gcp.domain)
+
+  def all(names: String*)(using gcp: Gcp): Seq[User] = names.map(User(_))
 
   // One membership per person. Owners keep MEMBER and OWNER. A manager who is also an
   // owner is that same membership, with MANAGER added. members -- owners -- managers.
@@ -27,7 +25,4 @@ object User:
       .filterNot(user => ownerSet.contains(user) || managerSet.contains(user))
       .map(user => (user, false, false))
     ownerPeople ++ managerPeople ++ memberPeople
-
-  // ProjectIam needs Output[A]. Firebase calls this for nina.dubinsky and eric.karnowski.
-  def userOutput(name: String)(using gcp: Gcp): Output[User] = Output(User(name, gcp.domain))
 

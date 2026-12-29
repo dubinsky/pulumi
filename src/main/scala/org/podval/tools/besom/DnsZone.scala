@@ -26,6 +26,14 @@ object DnsZone:
   )(using Context, CloudFlare): DnsZone =
     DnsZone(domain = domain, web = Web.Alias(canonical))
 
+  /** Auxiliary domains sharing one canonical host, in declaration order. */
+  def aliases(
+    canonical: String
+  )(
+    domains: String*
+  )(using Context, CloudFlare): Seq[DnsZone] =
+    domains.map(alias(_, canonical))
+
   /** DMARC `p=` value. `rua` is a mailbox; the library writes `rua=mailto:` plus that address.
     * Default empty. Workspace zones default to `None` with no `rua`. Names with no mail default
     * to `Reject` with no `rua`.
