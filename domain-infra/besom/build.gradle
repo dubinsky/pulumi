@@ -15,7 +15,7 @@ application {
 
 dependencies {
   // The library publishes Besom as api. This project depends on the library only.
-  implementation 'org.podval.tools:org.podval.tools.pulumi:0.8.0'
+  implementation 'org.podval.tools:org.podval.tools.pulumi:0.9.0'
 }
 
 idea {
