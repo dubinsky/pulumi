@@ -33,6 +33,23 @@ final class StackExportsTest extends AnyFunSuite:
       "storage.admin"
     ))
 
+  test("default grok-bot organization roles"):
+    assert(Main.defaultGrokBotServiceAccountOrganizationRoles == Seq(
+      "browser",
+      "iam.securityReviewer",
+      "iam.serviceAccountViewer",
+      "serviceusage.serviceUsageViewer",
+      "billing.viewer",
+      "storage.bucketViewer"
+    ))
+
+  test("duplicate DNS zone domains fail"):
+    DnsZones.requireDistinctDomains(Seq("example.test", "other.test"))
+    val duplicate = intercept[IllegalArgumentException] {
+      DnsZones.requireDistinctDomains(Seq("example.test", "other.test", "example.test"))
+    }
+    assert(duplicate.getMessage == "duplicate DNS zone: example.test")
+
   test("a repeated project service fails"):
     val failure = intercept[IllegalArgumentException] {
       Project.requireDistinctServices("sample-firebase", Seq("iam", "storage", "iam"))

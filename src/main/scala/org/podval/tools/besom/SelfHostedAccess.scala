@@ -7,7 +7,7 @@ import besom.api.cloudflare.inputs.{ZeroTrustAccessApplicationDestinationArgs,
   ZeroTrustAccessApplicationPolicyIncludeEmailArgs}
 
 // Self-hosted Access application for one hostname.
-// Session duration defaults to 24h. allowedIdps is only `identityProviderId`, and
+// Session duration defaults to 24h. allowedIdps is only `identityProvider.id`, and
 // autoRedirectToIdentity is true, so login goes straight to that IdP (Google).
 // The allow policy includes one email rule per address (OR). Nothing else is included.
 // An empty list fails in requireAllowedEmails before the resource is built.
@@ -16,7 +16,7 @@ final class SelfHostedAccess(
   name: String,
   hostname: String,
   allowedEmails: Seq[String],
-  identityProviderId: Output[String],
+  identityProvider: GoogleAccessIdentityProvider,
   sessionDuration: SessionDuration = SessionDuration.Hours24
 )(using ctx: Context, cloudFlare: CloudFlare) extends WithResources:
 
@@ -31,7 +31,7 @@ final class SelfHostedAccess(
       domain = hostname,
       sessionDuration = sessionDuration.value,
       autoRedirectToIdentity = Names.accessAutoRedirectToIdentity,
-      allowedIdps = Seq(identityProviderId),
+      allowedIdps = Seq(identityProvider.id),
       destinations = Seq(ZeroTrustAccessApplicationDestinationArgs(
         `type` = Names.accessPublicDestinationType,
         uri = hostname

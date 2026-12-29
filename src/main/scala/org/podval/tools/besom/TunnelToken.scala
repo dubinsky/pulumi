@@ -39,12 +39,7 @@ private[besom] object TunnelToken:
       TunnelIngressRule(Some(hostname), service, Some(hostname)),
       TunnelIngressRule(None, tunnelCatchAllService, None)
     )
-  
-  // `gramps.podval.org` in zone `podval.org` is the record name `gramps`.
-  def dnsLabel(hostname: String, zoneDomain: String): String =
-    ZoneLabel.parse(hostname, zoneDomain).value
-  
-  
+
   // cloudflared TunnelToken.Encode (connection/connection.go): json.Marshal of
   // {a: account tag, s: secret bytes, t: tunnel UUID}, then base64.StdEncoding.
   // encoding/json writes []byte as standard base64, struct order a, s, t, no spaces.

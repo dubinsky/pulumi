@@ -16,7 +16,7 @@ final class Project(
   val id: String = projectId.value
   // Checked before ProjectGCP registers, so a repeated service fails before registering a second URN.
   Project.requireDistinctServices(id, services)
-  // Public. AlterRebbe reads projectId and number.
+  // Exposed for dependsOn from buckets, service accounts, and ProjectIam.
   val project: Output[ProjectGCP] = ProjectGCP(name = Names.projectPulumiName(id), ProjectArgs(
     orgId = gcp.orgId,
     billingAccount = gcp.billingAccountId,

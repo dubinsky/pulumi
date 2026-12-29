@@ -1,20 +1,9 @@
 package org.podval.tools.besom
 
-import besom.{Context, Output}
+import besom.Output
 
-// eachRole waits for an Output principal name. eachStaticRole takes a name that is
-// already a String, so the constructor runs in resources without that bind.
+// Builds one IAM binding per role using a static principal name, without an extra Output.flatMap.
 private[besom] object IamBindings:
-  def eachRole[A: Principal, R](
-    principal: Output[A],
-    roles: Seq[String]
-  )(create: (String, String) => Output[R])(using Context): Seq[Output[R]] =
-    for role <- roles yield
-      for
-        principalResourceName <- principal.principalResourceName
-        result <- create(role, principalResourceName)
-      yield result
-
   def eachStaticRole[R](
     principalResourceName: String,
     roles: Seq[String]

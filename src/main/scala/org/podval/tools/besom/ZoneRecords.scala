@@ -14,11 +14,6 @@ private[besom] object ZoneRecords:
   val dkimDnsName: String = "google._domainkey"
   val dmarcDnsName: String = "_dmarc"
   
-  def apexMode(alias: Boolean, www: String): ApexMode =
-    if alias then ApexMode.Alias
-    else if www == googleHostedCname then ApexMode.GoogleOrigin
-    else ApexMode.Ordinary
-  
   // Record is the parsed DNS record. RecordSpec remains as the type name tests already lock.
   type RecordSpec = Record
   
@@ -34,18 +29,18 @@ private[besom] object ZoneRecords:
       case ApexMode.GoogleOrigin =>
         Seq(
           Record.A("@", orangeCloudA, orangeCloud = true, replace = true),
-          Record.Cname("www", www, orangeCloud = false, replace = false)
+          Record.Cname("www", www, orangeCloud = false)
         )
       case ApexMode.Ordinary =>
         Seq(
-          Record.Cname("@", s"www.$domain", orangeCloud = proxied, replace = false),
-          Record.Cname("www", www, orangeCloud = proxied, replace = false)
+          Record.Cname("@", s"www.$domain", orangeCloud = proxied),
+          Record.Cname("www", www, orangeCloud = proxied)
         )
   
   // Extra CNAMEs stay DNS-only, except a BUCKET target, which is orange-cloud.
   // A GOOGLEHOSTED or BUCKET target does not select an apex mode.
   def extraCname(name: String, target: String): Record =
-    Record.Cname(name, target, orangeCloud = target == bucketCname, replace = false)
+    Record.Cname(name, target, orangeCloud = target == bucketCname)
   
   // Declaration order. Empty when the zone has no website-bucket CNAME.
   def bucketCnameLabels(cnames: Seq[(String, String)]): Seq[String] =

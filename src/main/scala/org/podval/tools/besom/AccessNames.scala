@@ -10,12 +10,7 @@ private[besom] object AccessNames:
   val accessAutoRedirectToIdentity: Boolean = true
   val accessPublicDestinationType: String = "public"
   val googleIdentityProviderType: String = "google"
-  
-  
-  // Team host is `podvalorg.cloudflareaccess.com`. The path is Cloudflare's, not the app's.
-  def cloudflareAccessCallback(teamHost: String): String =
-    s"https://$teamHost/cdn-cgi/access/callback"
-  
+
   // Include rules are OR. One email per rule, order kept. Empty fails closed.
   def requireAllowedEmails(emails: Seq[String]): Seq[String] =
     Email.requireAllowed(emails).map(_.value)

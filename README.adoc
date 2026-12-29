@@ -243,9 +243,8 @@ link:domain-infra/besom/src/main/scala/tld/domain/infra/Main.scala[`tld.domain.i
 That object extends `org.podval.tools.besom.Main` and does not define `main` (`Main.main` is `Pulumi.run`).
 `pulumi` detects the Gradle build file and runs the application with `gradlew run --console=plain`.
 
-A stack with enough `DnsZone`s overflows Besom `Result.runM`.
-CognoMath sets `applicationDefaultJvmArgs = ['-Xss8m']` because eight zones already do.
-The sample has one zone and does not set it.
+A stack with enough `DnsZone`s overflows Besom `Result.runM` (eight zones already do), so the sample and stacks set
+`applicationDefaultJvmArgs = ['-Xss8m']`.
 
 That run uses the project directory, the directory that contains `Pulumi.yaml`, as the program's working directory.
 Besom starts `gradlew run --console=plain` there, and Gradle's `run` task starts the application JVM with the same
@@ -571,7 +570,7 @@ $ pulumi config set --secret googleOAuth:grampsClientId '...'
 $ pulumi config set --secret googleOAuth:grampsClientSecret '...'
 ----
 
-`GoogleOAuthClient("cloudflareAccess").clientId` and `.clientSecret` are the input of the Google identity provider.
+`GoogleAccessIdentityProvider(GoogleOAuthClient("cloudflareAccess"))` configures the Google identity provider.
 `GoogleOAuthClient("gramps")` is what a stack puts on that `StackExports`, the same way as the tunnel token.
 Nothing is written under `Keys`.
 

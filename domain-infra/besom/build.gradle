@@ -7,7 +7,11 @@ plugins {
 
 description = 'Domain Infrastructure'
 
-application.mainClass = 'tld.domain.infra.Main'
+application {
+  mainClass = 'tld.domain.infra.Main'
+  // Besom Result.runM overflows the default JVM stack once a stack has enough DnsZones.
+  applicationDefaultJvmArgs = ['-Xss8m']
+}
 
 dependencies {
   // The library publishes Besom as api. This project depends on the library only.
@@ -24,7 +28,3 @@ idea {
 }
 
 // There is no Java in the project :)
-
-// One zone, so this build does not set -Xss8m. CognoMath sets
-// applicationDefaultJvmArgs = ['-Xss8m'] because eight DnsZones already
-// overflow Besom Result.runM.

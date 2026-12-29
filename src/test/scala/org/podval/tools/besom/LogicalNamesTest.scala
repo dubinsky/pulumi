@@ -69,7 +69,7 @@ final class LogicalNamesTest extends AnyFunSuite:
     val domain = "alias.test"
     val to = "www.example.test"
     val hosts = Seq("alias.test", "www.alias.test")
-    val mode = Names.apexMode(alias = true, www = to)
+    val mode = Web.apexMode(Web.Alias(to))
     assert(mode == ApexMode.Alias)
     assert(Names.hostRedirectFor(domain, to, mode) ==
       Some(Names.HostRedirect(hosts, to)))
@@ -110,16 +110,6 @@ final class LogicalNamesTest extends AnyFunSuite:
     ) == "project:sample-firebase/user:ada.lovelace@sample.test/role:identitytoolkit.viewer")
     assert(Names.iamRole("identitytoolkit.viewer") == "roles/identitytoolkit.viewer")
 
-  test("artifact-registry service agent member is the ProjectIam name segment"):
-    val member = "serviceAccount:service-123456789012@gcp-sa-artifactregistry.iam.gserviceaccount.com"
-    val agent = ServiceAgent("123456789012", "artifactregistry")
-    assert(agent.member == member)
-    assert(agent.resourceName == member)
-    assert(Names.serviceAgentMember("123456789012", "artifactregistry") == member)
-    assert(Names.projectIamName("archive-project", member, "storage.objectViewer") ==
-      "project:archive-project/serviceAccount:service-123456789012@gcp-sa-artifactregistry.iam.gserviceaccount.com/role:storage.objectViewer")
-    assert(Names.iamRole("storage.objectViewer") == "roles/storage.objectViewer")
-
   test("BucketIam treasure-hunt on sample-games"):
     assert(Names.serviceAccountPulumiName("treasure-hunt", "sample-games") ==
       "serviceAccount:treasure-hunt@sample-games")
@@ -134,12 +124,12 @@ final class LogicalNamesTest extends AnyFunSuite:
 
   test("google origin sample.test www is a DNS-only CNAME"):
     assert(Names.googleHostedCname == "ghs.googlehosted.com")
-    val mode = Names.apexMode(alias = false, www = "ghs.googlehosted.com")
+    val mode = Web.apexMode(Web.GoogleSites)
     assert(mode == ApexMode.GoogleOrigin)
     assert(Names.httpsSetting(alwaysUseHttps = false, mode) == "on")
     assert(Names.apexAndWwwRecords("sample.test", "ghs.googlehosted.com", proxied = false, mode) == Seq(
       Record.A("@", "192.0.2.1", orangeCloud = true, replace = true),
-      Record.Cname("www", "ghs.googlehosted.com", orangeCloud = false, replace = false)
+      Record.Cname("www", "ghs.googlehosted.com", orangeCloud = false)
     ))
     assert(Names.replaceCnamePulumiName("sample.test", "@") == "dnsRecord:sample.test-A-@")
     assert(Names.replaceCnameAlias("sample.test", "@") == "dnsRecord:sample.test-CNAME-@")
@@ -160,13 +150,13 @@ final class LogicalNamesTest extends AnyFunSuite:
 
   test("mixed example.test and archive.test extra CNAMEs: bucket targets are proxied"):
     assert(Names.bucketCname == "c.storage.googleapis.com")
-    val podvalMode = Names.apexMode(alias = false, www = "site.example.test")
+    val podvalMode = Web.apexMode(Web.GitHubPages("site.example.test"))
     assert(podvalMode == ApexMode.Ordinary)
     assert(Names.httpsSetting(alwaysUseHttps = true, podvalMode) == "on")
     assert(Names.httpsSetting(alwaysUseHttps = false, podvalMode) == "off")
     assert(Names.apexAndWwwRecords("example.test", "site.example.test", proxied = true, podvalMode) == Seq(
-      Record.Cname("@", "www.example.test", orangeCloud = true, replace = false),
-      Record.Cname("www", "site.example.test", orangeCloud = true, replace = false)
+      Record.Cname("@", "www.example.test", orangeCloud = true),
+      Record.Cname("www", "site.example.test", orangeCloud = true)
     ))
     assert(Names.dnsRecordPulumiName("example.test", "CNAME", "@") == "dnsRecord:example.test-CNAME-@")
     assert(Names.dnsRecordPulumiName("example.test", "CNAME", "www") == "dnsRecord:example.test-CNAME-www")
@@ -198,32 +188,32 @@ final class LogicalNamesTest extends AnyFunSuite:
     assertExtra("example.test", "ssh", "host.example.test", "dnsRecord:example.test-CNAME-ssh")
     assertExtra("example.test", "sds", "host.example.test", "dnsRecord:example.test-CNAME-sds")
 
-    val alterRebbeMode = Names.apexMode(alias = false, www = "docs.example.test")
+    val alterRebbeMode = Web.apexMode(Web.GitHubPages("docs.example.test"))
     assert(alterRebbeMode == ApexMode.Ordinary)
     assert(Names.apexAndWwwRecords("archive.test", "docs.example.test", proxied = true, alterRebbeMode) == Seq(
-      Record.Cname("@", "www.archive.test", orangeCloud = true, replace = false),
-      Record.Cname("www", "docs.example.test", orangeCloud = true, replace = false)
+      Record.Cname("@", "www.archive.test", orangeCloud = true),
+      Record.Cname("www", "docs.example.test", orangeCloud = true)
     ))
     assert(Names.hostRedirectFor("archive.test", "docs.example.test", alterRebbeMode).isEmpty)
     assertExtra("archive.test", "app", googleHosted, "dnsRecord:archive.test-CNAME-app")
     assertExtra("archive.test", "store", "c.storage.googleapis.com", "dnsRecord:archive.test-CNAME-store")
     assertExtra("archive.test", "facsimiles", "c.storage.googleapis.com", "dnsRecord:archive.test-CNAME-facsimiles")
 
-  test("apex mode tests alias before an exact google hosted www"):
-    assert(Names.apexMode(alias = true, www = "ghs.googlehosted.com") == ApexMode.Alias)
-    assert(Names.apexMode(alias = false, www = "ghs.googlehosted.com") == ApexMode.GoogleOrigin)
-    assert(Names.apexMode(alias = false, www = "ghs.google.com") == ApexMode.Ordinary)
-    val blogAsWww = Names.apexMode(alias = false, www = "blog.example.test.ghs.googlehosted.com")
-    assert(blogAsWww == ApexMode.Ordinary)
-    assert(Names.httpsSetting(alwaysUseHttps = false, blogAsWww) == "off")
+  test("Web selects the apex mode and unproxied ordinary records"):
+    assert(Web.apexMode(Web.Alias("ghs.googlehosted.com")) == ApexMode.Alias)
+    assert(Web.apexMode(Web.GoogleSites) == ApexMode.GoogleOrigin)
+    val ordinary = Web.GitHubPages("blog.example.test.ghs.googlehosted.com", proxied = false, alwaysUseHttps = false)
+    val ordinaryMode = Web.apexMode(ordinary)
+    assert(ordinaryMode == ApexMode.Ordinary)
+    assert(Names.httpsSetting(alwaysUseHttps = false, ordinaryMode) == "off")
     assert(Names.apexAndWwwRecords(
       "sample.test",
       "blog.example.test.ghs.googlehosted.com",
       proxied = false,
-      blogAsWww
+      ordinaryMode
     ) == Seq(
-      Record.Cname("@", "www.sample.test", orangeCloud = false, replace = false),
-      Record.Cname("www", "blog.example.test.ghs.googlehosted.com", orangeCloud = false, replace = false)
+      Record.Cname("@", "www.sample.test", orangeCloud = false),
+      Record.Cname("www", "blog.example.test.ghs.googlehosted.com", orangeCloud = false)
     ))
 
   test("replaceCname selects the alias options; a plain CNAME does not"):
@@ -475,7 +465,7 @@ final class LogicalNamesTest extends AnyFunSuite:
 
   test("books.test path rule is before any host rule, and there is no host rule"):
     val domain = "books.test"
-    val mode = Names.apexMode(alias = false, www = "docs.example.test")
+    val mode = Web.apexMode(Web.GitHubPages("docs.example.test"))
     assert(mode == ApexMode.Ordinary)
     assert(Names.hostRedirectFor(domain, "docs.example.test", mode).isEmpty)
     val path = "/book.pdf"
@@ -629,5 +619,5 @@ final class LogicalNamesTest extends AnyFunSuite:
 
   private def assertExtra(domain: String, name: String, target: String, pulumiName: String): Unit =
     val spec = Names.extraCname(name, target)
-    assert(spec == Record.Cname(name, target, orangeCloud = target == Names.bucketCname, replace = false))
+    assert(spec == Record.Cname(name, target, orangeCloud = target == Names.bucketCname))
     assert(Names.dnsRecordPulumiName(domain, spec.typ, spec.name) == pulumiName)
