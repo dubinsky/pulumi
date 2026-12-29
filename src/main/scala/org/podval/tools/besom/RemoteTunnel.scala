@@ -7,6 +7,15 @@ import besom.api.cloudflare.inputs.{ZeroTrustTunnelCloudflaredConfigConfigArgs,
   ZeroTrustTunnelCloudflaredConfigConfigIngressArgs, ZeroTrustTunnelCloudflaredConfigConfigIngressOriginRequestArgs}
 import besom.api.random.{RandomBytes, RandomBytesArgs}
 
+object RemoteTunnel:
+  /** One public hostname published through a tunnel, parsed against its DNS zone. */
+  final case class Route(
+    hostname: String,
+    zone: DnsZone,
+    service: TunnelService
+  ):
+    private[besom] val label: String = ZoneLabel.parse(hostname, zone.domain).value
+
 // Remotely-managed tunnel. configSrc is cloudflare, so ingress is stored at Cloudflare
 // and cloudflared in the homelab does not use a local YAML. The tunnel secret is 32
 // random bytes from RandomBytes. That base64 string is tunnelSecret on the tunnel, and
@@ -17,20 +26,19 @@ import besom.api.random.{RandomBytes, RandomBytesArgs}
 // `token` is a secret Output. A stack puts it on a StackExports. Pulumi prints
 // [secret]. The value is not written to a file and is not logged.
 //
-// Ingress is Names.remoteTunnelIngress: the public hostname goes to `service` with
-// httpHostHeader set to that hostname, then a catch-all http_status:404. The Host the
-// origin sees is the public hostname, so an origin Google OIDC callback keeps its host.
-// Cookie and Set-Cookie are forwarded. Nothing here filters headers.
-// The proxied CNAME is `<tunnel uuid>.cfargotunnel.com`.
+// Ingress is Names.remoteTunnelIngress: each route's public hostname goes to its `service`
+// with httpHostHeader set to that hostname, in declaration order, then a catch-all
+// http_status:404. The Host the origin sees is the public hostname, so an origin Google
+// OIDC callback keeps its host. Cookie and Set-Cookie are forwarded. Nothing here filters
+// headers. Each route gets a proxied CNAME to `<tunnel uuid>.cfargotunnel.com`.
 final class RemoteTunnel(
   name: String,
-  hostname: String,
-  zone: DnsZone,
-  service: TunnelService
+  val routes: Seq[RemoteTunnel.Route]
 )(using ctx: Context, cloudFlare: CloudFlare) extends WithResources:
 
-  private val label: String = ZoneLabel.parse(hostname, zone.domain).value
-  private val ingress = Names.remoteTunnelIngress(hostname, service.value)
+  // Validate routes and CNAME labels before registering RandomBytes, tunnel, or config.
+  private val ingress = Names.remoteTunnelIngress(routes.map(route => route.hostname -> route.service.value))
+  routes.foreach(route => route.zone.checkProxiedCname(route.label))
 
   // Direct call, so preview registers the secret. 32 bytes. base64 is standard encoding.
   private val secretBytes: Output[RandomBytes] = RandomBytes(
@@ -63,8 +71,9 @@ final class RemoteTunnel(
     ResourceOptions.cloudflare()
   )
 
-  private val cname: Output[DnsRecord] =
-    zone.proxiedCname(label, tunnel.id.map(Names.tunnelCnameTarget))
+  private val cnameTarget: Output[String] = tunnel.id.map(Names.tunnelCnameTarget)
+  private val cnames: Seq[Output[DnsRecord]] =
+    routes.map(route => route.zone.proxiedCname(route.label, cnameTarget))
 
   // Secret stack output material. Output.secret so a plain preview does not print it,
   // including when the random base64 output is not itself marked secret.
@@ -75,7 +84,8 @@ final class RemoteTunnel(
       }
     }.flatMap(value => Output.secret(value))
 
-  override protected def build(): Seq[Output[?]] = Seq(secretBytes, tunnel, config, cname, token)
+  override protected def build(): Seq[Output[?]] =
+    Seq(secretBytes, tunnel, config) ++ cnames :+ token
 
   private def ingressArgs(
     rule: Names.TunnelIngressRule

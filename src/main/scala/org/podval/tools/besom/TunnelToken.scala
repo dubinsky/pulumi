@@ -10,7 +10,7 @@ private[besom] object TunnelToken:
   val tunnelCnameSuffix: String = "cfargotunnel.com"
   // Cloudflare requires at least 32 bytes. cloudflared's own create uses 32.
   val tunnelSecretBytes: Int = 32
-  
+
   // Pulumi id is the tunnel UUID, or the import id with the UUID in the last segment
   // (`<account id>/<uuid>`, or `accounts/<account id>/<uuid>`). The CNAME and the token
   // want the UUID. An empty segment fails and names the id; the id is not a secret.
@@ -20,10 +20,10 @@ private[besom] object TunnelToken:
     if uuid.isEmpty then
       throw IllegalArgumentException(s"Cloudflare resource id had no uuid: $id")
     uuid
-  
+
   def tunnelCnameTarget(id: String): String =
     s"${cloudflareUuid(id)}.$tunnelCnameSuffix"
-  
+
   // Host header sent to the origin is the public hostname. cloudflared's default is the
   // service host (127.0.0.1), which breaks Gramps Web's own Google OIDC.
   // Cookie and Set-Cookie are not in this spec: the tunnel forwards them, and there is
@@ -33,12 +33,17 @@ private[besom] object TunnelToken:
     service: String,
     httpHostHeader: Option[String]
   ) derives CanEqual
-  
-  def remoteTunnelIngress(hostname: String, service: String): Seq[TunnelIngressRule] =
-    Seq(
-      TunnelIngressRule(Some(hostname), service, Some(hostname)),
-      TunnelIngressRule(None, tunnelCatchAllService, None)
-    )
+
+  def remoteTunnelIngress(routes: Seq[(String, String)]): Seq[TunnelIngressRule] =
+    if routes.isEmpty then
+      throw IllegalArgumentException("tunnel has no routes")
+    val hostnames = routes.map(_._1)
+    val duplicate = hostnames.diff(hostnames.distinct)
+    if duplicate.nonEmpty then
+      throw IllegalArgumentException(s"duplicate tunnel hostname: ${duplicate.head}")
+    routes.map { (hostname, service) =>
+      TunnelIngressRule(Some(hostname), service, Some(hostname))
+    } :+ TunnelIngressRule(None, tunnelCatchAllService, None)
 
   // cloudflared TunnelToken.Encode (connection/connection.go): json.Marshal of
   // {a: account tag, s: secret bytes, t: tunnel UUID}, then base64.StdEncoding.
@@ -52,7 +57,7 @@ private[besom] object TunnelToken:
     requireTunnelSecret(secretBase64)
     val json = s"""{"a":${jsonString(accountId)},"s":${jsonString(secretBase64)},"t":${jsonString(uuid)}}"""
     java.util.Base64.getEncoder.encodeToString(json.getBytes(java.nio.charset.StandardCharsets.UTF_8))
-  
+
   private def requireTunnelSecret(secretBase64: String): Unit =
     val decoded =
       try java.util.Base64.getDecoder.decode(secretBase64)
@@ -62,7 +67,7 @@ private[besom] object TunnelToken:
       throw IllegalArgumentException("tunnel secret was shorter than 32 bytes")
     if java.util.Base64.getEncoder.encodeToString(decoded) != secretBase64 then
       throw IllegalArgumentException("tunnel secret was not standard base64")
-  
+
   private def jsonString(value: String): String =
     val sb = new StringBuilder("\"")
     value.foreach {

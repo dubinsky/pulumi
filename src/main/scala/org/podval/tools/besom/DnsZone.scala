@@ -280,6 +280,9 @@ final class DnsZone(
       opts = ResourceOptions.cloudflare()
     )
 
+  private[besom] def checkProxiedCname(host: String): Unit =
+    cnameClaims.check(host)
+
   /** Orange-cloud CNAME. Constructor `cnames` stay DNS-only, except `DnsZone.BUCKET`.
     * `target` is an Output because a tunnel CNAME is `<uuid>.cfargotunnel.com`.
     * TTL is Cloudflare automatic. The caller includes this Output in its resources.

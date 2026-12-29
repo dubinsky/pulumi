@@ -17,8 +17,8 @@ final class ZeroTrustTest extends AnyFunSuite:
     val empty = intercept[IllegalArgumentException](Names.cloudflareUuid("accounts/"))
     assert(empty.getMessage == "Cloudflare resource id had no uuid: accounts/")
 
-  test("ingress keeps the public Host and ends in a 404 catch-all"):
-    assert(Names.remoteTunnelIngress("app.example.test", "http://127.0.0.1:5000") == Seq(
+  test("ingress keeps public Hosts in declaration order and ends in a 404 catch-all"):
+    assert(Names.remoteTunnelIngress(Seq("app.example.test" -> "http://127.0.0.1:5000")) == Seq(
       Names.TunnelIngressRule(
         Some("app.example.test"),
         "http://127.0.0.1:5000",
@@ -26,12 +26,42 @@ final class ZeroTrustTest extends AnyFunSuite:
       ),
       Names.TunnelIngressRule(None, "http_status:404", None)
     ))
+    assert(Names.remoteTunnelIngress(Seq(
+      "app.example.test" -> "http://127.0.0.1:5000",
+      "photos.other.test" -> "http://127.0.0.1:2283"
+    )) == Seq(
+      Names.TunnelIngressRule(
+        Some("app.example.test"),
+        "http://127.0.0.1:5000",
+        Some("app.example.test")
+      ),
+      Names.TunnelIngressRule(
+        Some("photos.other.test"),
+        "http://127.0.0.1:2283",
+        Some("photos.other.test")
+      ),
+      Names.TunnelIngressRule(None, "http_status:404", None)
+    ))
+    val empty = intercept[IllegalArgumentException](Names.remoteTunnelIngress(Seq.empty))
+    assert(empty.getMessage == "tunnel has no routes")
+    val dup = intercept[IllegalArgumentException] {
+      Names.remoteTunnelIngress(Seq(
+        "app.example.test" -> "http://127.0.0.1:5000",
+        "app.example.test" -> "http://127.0.0.1:6000"
+      ))
+    }
+    assert(dup.getMessage == "duplicate tunnel hostname: app.example.test")
     assert(Names.tunnelCatchAllService == "http_status:404")
     assert(ZoneLabel.parse("app.example.test", "example.test").value == "app")
     assert(ZoneLabel.parse("example.test", "example.test").value == "@")
     val outside = intercept[IllegalArgumentException](ZoneLabel.parse("app.other.test", "example.test"))
     assert(outside.getMessage == "app.other.test is not in zone example.test")
     assert(Names.dnsRecordPulumiName("example.test", "CNAME", "app") == "dnsRecord:example.test-CNAME-app")
+    val claims = Names.CnameClaims("example.test", Seq("ha"), dkim = false)
+    claims.check("app")
+    claims.claim("app")
+    val taken = intercept[IllegalArgumentException](claims.check("app"))
+    assert(taken.getMessage == "proxied CNAME label app is already used in zone example.test")
 
   test("tunnel and access logical names"):
     assert(Names.tunnelPulumiName("gramps") == "tunnel:gramps")
