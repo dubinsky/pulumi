@@ -14,11 +14,21 @@ permissions:
 jobs:
   preview:
     name: Preview
+    # Dependabot and fork PRs do not receive repository Actions secrets (including when a
+    # human re-runs a Dependabot PR, where github.actor changes but the PR author stays
+    # dependabot[bot]). Skip before checkout rather than failing on missing credentials.
+    if: >-
+      github.actor != 'dependabot[bot]' &&
+      (github.event_name != 'pull_request' ||
+        (github.event.pull_request.user.login != 'dependabot[bot]' &&
+         github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     concurrency:
       group: pulumi-preview-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
+    # Setup steps stay inline (locked against pulumi-up.yaml by PluginVersionsTest):
+    # a cross-repo workflow_call resolves `./` in the caller's workspace, not this repo.
     steps:
       - name: Check out composite
         id: composites
@@ -82,6 +92,8 @@ jobs:
 
       - name: Comment the preview on the pull request
         if: always() && github.event.pull_request.number
+        # A comment API or token error must not fail an otherwise successful preview.
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           PREVIEW_STATUS: ${{ steps.preview.outputs.status }}
@@ -92,7 +104,6 @@ jobs:
           import json
           import os
           import subprocess
-          import tempfile
 
           marker = "<!-- pulumi-preview -->"
           repo = os.environ["GITHUB_REPOSITORY"]
@@ -125,9 +136,10 @@ jobs:
               "```\n"
           )
 
-          def gh(args, check=True):
+          def gh(args, check=True, stdin=None):
               proc = subprocess.run(
                   ["gh", *args],
+                  input=stdin,
                   check=False,
                   text=True,
                   stdout=subprocess.PIPE,
@@ -147,16 +159,17 @@ jobs:
               (comment for comment in comments if (comment.get("body") or "").startswith(marker)),
               None,
           )
-          handle = tempfile.NamedTemporaryFile("w", delete=False, encoding="utf-8")
-          json.dump({"body": body}, handle)
-          handle.close()
+          payload = json.dumps({"body": body})
           if existing is None:
-              gh(["api", f"repos/{repo}/issues/{pr}/comments", "--input", handle.name])
+              gh(["api", f"repos/{repo}/issues/{pr}/comments", "--input", "-"], stdin=payload)
           else:
-              gh([
-                  "api",
-                  "--method", "PATCH",
-                  f"repos/{repo}/issues/comments/{existing['id']}",
-                  "--input", handle.name,
-              ])
+              gh(
+                  [
+                      "api",
+                      "--method", "PATCH",
+                      f"repos/{repo}/issues/comments/{existing['id']}",
+                      "--input", "-",
+                  ],
+                  stdin=payload,
+              )
           PY
