@@ -9,8 +9,8 @@ final class ServiceAccount(
   accountId: ServiceAccountId,
   displayName: String,
   description: String,
-  organizationRoles: Seq[String],
-  projectRoles: Seq[String]
+  organizationRoles: Seq[String] = Seq.empty,
+  projectRoles: Seq[String] = Seq.empty
 )(using ctx: Context, gcp: Gcp) extends WithResources:
   val id: String = accountId.value
 

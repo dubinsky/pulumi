@@ -24,3 +24,32 @@ final class ProjectIam[A: Principal](
           role = Names.iamRole(role)
         ), ResourceOptions.gcpDependsOn(Seq(project.project)))
     }
+
+object ProjectIam:
+  def apply(
+    project: Project,
+    user: User,
+    roles: Seq[String]
+  )(using ctx: Context): WithResources =
+    users(project, Seq(user), roles)
+
+  def users(
+    project: Project,
+    users: Seq[User],
+    roles: Seq[String]
+  )(using ctx: Context): WithResources =
+    new WithResources:
+      override protected def build(): Seq[Output[?]] =
+        users.flatMap { user =>
+          IamBindings.eachStaticRole(user.resourceName, roles) { (role, principalResourceName) =>
+            IamMember(
+              Names.projectIamName(project.id, principalResourceName, role),
+              IamMemberArgs(
+                project = project.id,
+                member = principalResourceName,
+                role = Names.iamRole(role)
+              ),
+              ResourceOptions.gcpDependsOn(Seq(project.project))
+            )
+          }
+        }

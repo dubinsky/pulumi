@@ -30,15 +30,11 @@ abstract class Main(
       cloudFlareAccountId
     )
 
-    // Checked here, on the value the stack returned, before Project registers a service.
-    // The resource name is project:<id>/service:<name>, so a repeat would be a second URN.
-    val services = infraProjectServiceNames
-    Main.requireDistinctServices(services)
-
+    // Project validates distinct services before registering ProjectGCP or any service URN.
     val infraProject: Project = Project(
       projectId = infraProjectId,
       displayName = infraProjectName,
-      services = services
+      services = infraProjectServiceNames
     )
 
     val stateBucket: Bucket = Bucket(
@@ -53,8 +49,7 @@ abstract class Main(
       accountId = ServiceAccountId("terraform"),
       displayName = "Pulumi",
       description = "Service Account for Pulumi",
-      organizationRoles = pulumiServiceAccountOrganizationRoles,
-      projectRoles = Seq.empty
+      organizationRoles = pulumiServiceAccountOrganizationRoles
     )
 
     // Read-only identity for pulumi preview and preview --refresh.
@@ -65,8 +60,7 @@ abstract class Main(
       accountId = ServiceAccountId("grok-bot"),
       displayName = "Grok Bot",
       description = "Read-only service account for Grok Bot previews",
-      organizationRoles = grokBotServiceAccountOrganizationRoles,
-      projectRoles = Seq.empty
+      organizationRoles = grokBotServiceAccountOrganizationRoles
     )
 
     // terraform@ creates the key, so it keeps key admin. grok-bot does not.
@@ -88,10 +82,8 @@ abstract class Main(
 
     val adminsGroup: Group = Group(
       name = "gcp-organization-admins",
-      displayName = "gcp-organization-admins",
       description = "Organization administrators have access to administer all resources belonging to the organization",
       owners = administrators,
-      members = Seq.empty,
       organizationRoles = organizationAdminsGroupOrganizationRoles
     )
 
@@ -141,7 +133,7 @@ abstract class Main(
 
   // Shared infra-project APIs. A stack extends the list with
   // `super.infraProjectServiceNames ++ Seq(...)`.
-  // requireDistinctServices rejects a repeated name before Project registers the services.
+  // Project.requireDistinctServices rejects a repeated name before Project registers the services.
   def infraProjectServiceNames: Seq[String] = Main.defaultInfraProjectServiceNames
 
   // Shared Pulumi organization roles. A stack filters or replaces this list
@@ -186,14 +178,14 @@ abstract class Main(
   def groups(using
     ctx: Context,
     gcp: Gcp
-  ): Seq[Group]
+  ): Seq[Group] = Seq.empty
 
   // Stays Seq[WithResources] because AlterRebbe is a WithResources returning ProjectIam[ServiceAgent].
   // A ComponentResource parent would change every child URN.
   def resources(infraProject: Project)(using
     ctx: Context,
     gcp: Gcp
-  ): Seq[WithResources]
+  ): Seq[WithResources] = Seq.empty
 
 object Main:
   // Keep in step with the exports(...) arguments in mainDo.
@@ -233,12 +225,6 @@ object Main:
     "serviceusage.serviceUsageAdmin",
     "storage.admin"
   )
-
-  // First repeated name, in list order. names.diff(distinct) is the multiset excess.
-  private[besom] def requireDistinctServices(names: Seq[String]): Unit =
-    val duplicate = names.diff(names.distinct)
-    if duplicate.nonEmpty then
-      throw IllegalArgumentException(s"duplicate infra project service: ${duplicate.head}")
 
   // reserved is exportNames. groups follow resources, then zeroTrust.
   // An empty name fails before a duplicate of that empty name would.

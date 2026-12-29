@@ -17,7 +17,7 @@ final class StackExportsTest extends AnyFunSuite:
       "storage-api",
       "storage-component"
     ))
-    Main.requireDistinctServices(Main.defaultInfraProjectServiceNames)
+    Project.requireDistinctServices("example-infra", Main.defaultInfraProjectServiceNames)
 
   test("default Pulumi organization roles"):
     assert(Main.defaultPulumiServiceAccountOrganizationRoles == Seq(
@@ -33,12 +33,12 @@ final class StackExportsTest extends AnyFunSuite:
       "storage.admin"
     ))
 
-  test("a repeated infra project service fails"):
+  test("a repeated project service fails"):
     val failure = intercept[IllegalArgumentException] {
-      Main.requireDistinctServices(Seq("iam", "storage", "iam"))
+      Project.requireDistinctServices("sample-firebase", Seq("iam", "storage", "iam"))
     }
-    assert(failure.getMessage == "duplicate infra project service: iam")
-    Main.requireDistinctServices(Seq("iam", "storage"))
+    assert(failure.getMessage == "duplicate service in project sample-firebase: iam")
+    Project.requireDistinctServices("sample-firebase", Seq("iam", "storage"))
 
   test("Main export names are the built-in stack outputs"):
     assert(Main.exportNames == Seq(
