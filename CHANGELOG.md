@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.9.0] - 2026-12-28
 - feat: support multi-hostname `RemoteTunnel` via `RemoteTunnel.Route`, bind `SelfHostedAccess` to `RemoteTunnel.Route`, validate tunnel route labels before registering tunnel resources, and add `TunnelledApp` combining a single-route `RemoteTunnel` and `SelfHostedAccess`.
 - change: remove unused `AccessNames.accessSessionDuration`, `TunnelService.Status404`, and `CloudFlare`'s unused `Context` parameter; restrict internal-only types (`GroupRole`, `Record`, `TxtValue`, `Role`, `Email`, `Hostname`, `UriPath`, `ZoneLabel`, `BucketIam`, `ServiceAccountKey`) to `private[besom]`; anonymize test IDs.
 - change: remove unused IAM/DNS abstractions (`OrganizationIam`, `ServiceAgent`, `Principal`, `IamBindings.eachRole`, `Role.custom`, `Web.Custom`, `Record.Cname.replace`, `ZoneRecords.apexMode`, `AccessNames.cloudflareAccessCallback`, `TunnelToken.dnsLabel`), switch `BucketIam.AllUsers` to a static member string, fix stale `AlterRebbe` comments, and lock `defaultGrokBotServiceAccountOrganizationRoles`.
