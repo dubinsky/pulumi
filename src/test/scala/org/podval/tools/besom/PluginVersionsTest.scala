@@ -39,12 +39,34 @@ final class PluginVersionsTest extends AnyFunSuite:
     assert(readme.contains(s"org.virtuslab:besom-cloudflare_3:${PluginVersions.cloudflareArtifact}"))
     assert(readme.contains(s"org.virtuslab:besom-random_3:${PluginVersions.randomArtifact}"))
     val workflow = text(".github/workflows/pulumi-up.yaml")
-    assert(workflow.contains(s"pulumi-language-scala-v${PluginVersions.besomCore}-linux-amd64.tar.gz"))
-    assert(workflow.contains(s"pulumi plugin install language scala ${PluginVersions.besomCore}"))
     val preview = text(".github/workflows/pulumi-preview.yaml")
-    assert(preview.contains(s"pulumi-language-scala-v${PluginVersions.besomCore}-linux-amd64.tar.gz"))
-    assert(preview.contains(s"pulumi plugin install language scala ${PluginVersions.besomCore}"))
-    assert(preview.contains("pulumi-v3.278.0-linux-x64.tar.gz"))
+    for content <- Seq(workflow, preview) do
+      assert(content.contains(s"pulumi-language-scala-v${PluginVersions.besomCore}-linux-amd64.tar.gz"))
+      assert(content.contains(s"pulumi plugin install language scala ${PluginVersions.besomCore}"))
+
+    def singleMatch(pattern: scala.util.matching.Regex, content: String, label: String): String =
+      pattern.findFirstMatchIn(content).map(_.group(1)).getOrElse(
+        fail(s"$label not found")
+      )
+
+    val compositeCheckout = """dubinsky/podval-gradle/\.github/actions/composite-checkout@([0-9a-f]{40})""".r
+    val pulumiCliVersion = """pulumi-v([0-9.]+)-linux-x64\.tar\.gz""".r
+    val pulumiCliSha = """([0-9a-f]{64})\s+/tmp/pulumi\.tar\.gz""".r
+    val besomPluginSha = """([0-9a-f]{64})\s+\$\{tarball\}""".r
+
+    assert(singleMatch(compositeCheckout, workflow, "pulumi-up composite-checkout") ==
+      singleMatch(compositeCheckout, preview, "pulumi-preview composite-checkout"))
+    assert(singleMatch(pulumiCliVersion, workflow, "pulumi-up Pulumi CLI version") ==
+      singleMatch(pulumiCliVersion, preview, "pulumi-preview Pulumi CLI version"))
+    assert(singleMatch(pulumiCliSha, workflow, "pulumi-up Pulumi CLI SHA-256") ==
+      singleMatch(pulumiCliSha, preview, "pulumi-preview Pulumi CLI SHA-256"))
+    assert(singleMatch(besomPluginSha, workflow, "pulumi-up Besom plugin SHA-256") ==
+      singleMatch(besomPluginSha, preview, "pulumi-preview Besom plugin SHA-256"))
+
+    assert(preview.contains("github.actor != 'dependabot[bot]'"))
+    assert(preview.contains("github.event.pull_request.user.login != 'dependabot[bot]'"))
+    assert(preview.contains("github.event.pull_request.head.repo.full_name == github.repository"))
+    assert(preview.contains("continue-on-error: true"))
     assert(preview.contains("pulumi preview --stack dev --diff --non-interactive"))
     assert(preview.contains("TERRAFORM_GOOGLE_CREDENTIALS"))
     assert(preview.contains("CLOUDFLARE_API_TOKEN"))

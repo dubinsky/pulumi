@@ -457,7 +457,9 @@ It would be nice - but not pressing - to use groups for this.
 Allegedly, there are pre-defined groups `postmaster` and `abuse` (at least when the domain is handled by Cloud
 Domains/DNS).
 Those groups are invisible as Workspace groups and in https://admin.google.com/ac/groups.
-They are visible to the Cloud Identity API - if the service account has Group Admin Role:
+They are visible to the Cloud Identity API - if the service account has Group Admin Role (for read-only inspection
+only, such as `grok-bot` running `pulumi preview --refresh`, the `Groups Reader` Workspace admin role described under
+<<Setup>> is sufficient):
 [source,shell]
 $ gcloud identity groups search --customer=... \
   --labels="cloudidentity.googleapis.com/groups.discussion_forum"
@@ -535,17 +537,20 @@ Its allow policy is an explicit email list (one include per address).
 
 Cloudflare provider `6.20.0` fails to plan an Access application whose `allowed_idps` points at an identity provider
 created in the same run.
-Apply the identity provider first:
+Apply the identity provider first, then run a full `pulumi up` to create the Access application:
 
 [source,shell]
 ----
-$ pulumi stack --show-urns
-$ pulumi up --target '<identity provider URN>'
+$ pulumi preview --show-urns
+$ pulumi up --target 'urn:pulumi:dev::<project>::cloudflare:index/zeroTrustAccessIdentityProvider:ZeroTrustAccessIdentityProvider::accessIdentityProvider:Google'
+$ pulumi up
 ----
 
-The Pulumi name is `accessIdentityProvider:<name>` (default `accessIdentityProvider:Google`).
-Besom then errors on the outputs of the resources it skipped.
-That error is harmless.
+The Pulumi name is `accessIdentityProvider:<name>` (default `accessIdentityProvider:Google`); replace `<project>` with
+the `name` in `Pulumi.yaml` (or copy the URN from `pulumi preview --show-urns` — `pulumi stack --show-urns` lists only
+resources already in state).
+During the targeted `pulumi up`, Besom errors on the outputs of the resources it skipped.
+That error is harmless; the follow-up `pulumi up` applies the remaining resources.
 
 Google OAuth web clients are not created in GCP.
 `gcp.iap.Client` is the IAP OAuth Admin API, shut down on 2026-03-19, and could not set a redirect URI.
