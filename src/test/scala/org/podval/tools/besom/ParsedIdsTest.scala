@@ -38,27 +38,23 @@ final class ParsedIdsTest extends AnyFunSuite:
     }
     assert(upper.getMessage == "Cloudflare account id is not valid: B0A1107151BFF605A741C02792BD405D")
 
-  test("website pages require a public bucket and at least one page"):
-    Bucket.requireWebsite("state.example.test", Bucket.Website.NoWebsite, isPublic = false)
-    Bucket.requireWebsite(
-      "facsimiles.example.test",
-      Bucket.Website.Pages(notFoundPage = Some("404.html")),
-      isPublic = true
-    )
-    Bucket.requireWebsite(
-      "games.example.test",
-      Bucket.Website.Pages(mainPageSuffix = Some("index.html")),
-      isPublic = true
-    )
-    val privateSite = intercept[IllegalArgumentException] {
-      Bucket.requireWebsite(
-        "private.example.test",
-        Bucket.Website.Pages(notFoundPage = Some("404.html")),
-        isPublic = false
-      )
-    }
-    assert(privateSite.getMessage == "website pages require a public bucket: private.example.test")
-    val empty = intercept[IllegalArgumentException] {
-      Bucket.requireWebsite("empty.example.test", Bucket.Website.Pages(), isPublic = true)
-    }
-    assert(empty.getMessage == "website bucket empty.example.test has no pages")
+  test("Bucket.Access models private, public, and website buckets with at least one page"):
+    assert(!Bucket.Access.Private.isPublic)
+    assert(Bucket.Access.Private.websitePages.isEmpty)
+    assert(Bucket.Access.Public.isPublic)
+    assert(Bucket.Access.Public.websitePages.isEmpty)
+
+    val notFound = Bucket.Access.Website(Bucket.Pages.NotFoundPage("404.html"))
+    assert(notFound.isPublic)
+    assert(notFound.websitePages.flatMap(_.mainPage).isEmpty)
+    assert(notFound.websitePages.flatMap(_.notFound).contains("404.html"))
+
+    val mainPage = Bucket.Access.Website(Bucket.Pages.MainPage("index.html"))
+    assert(mainPage.isPublic)
+    assert(mainPage.websitePages.flatMap(_.mainPage).contains("index.html"))
+    assert(mainPage.websitePages.flatMap(_.notFound).isEmpty)
+
+    val both = Bucket.Access.Website(Bucket.Pages.Both("index.html", "404.html"))
+    assert(both.isPublic)
+    assert(both.websitePages.flatMap(_.mainPage).contains("index.html"))
+    assert(both.websitePages.flatMap(_.notFound).contains("404.html"))

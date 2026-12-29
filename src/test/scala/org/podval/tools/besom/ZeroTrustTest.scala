@@ -27,9 +27,9 @@ final class ZeroTrustTest extends AnyFunSuite:
       Names.TunnelIngressRule(None, "http_status:404", None)
     ))
     assert(Names.tunnelCatchAllService == "http_status:404")
-    assert(Names.dnsLabel("app.example.test", "example.test") == "app")
-    assert(Names.dnsLabel("example.test", "example.test") == "@")
-    val outside = intercept[IllegalArgumentException](Names.dnsLabel("app.other.test", "example.test"))
+    assert(ZoneLabel.parse("app.example.test", "example.test").value == "app")
+    assert(ZoneLabel.parse("example.test", "example.test").value == "@")
+    val outside = intercept[IllegalArgumentException](ZoneLabel.parse("app.other.test", "example.test"))
     assert(outside.getMessage == "app.other.test is not in zone example.test")
     assert(Names.dnsRecordPulumiName("example.test", "CNAME", "app") == "dnsRecord:example.test-CNAME-app")
 
@@ -50,8 +50,6 @@ final class ZeroTrustTest extends AnyFunSuite:
     assert(Names.accessAutoRedirectToIdentity == true)
     assert(Names.accessPublicDestinationType == "public")
     assert(Names.googleIdentityProviderType == "google")
-    assert(Names.cloudflareAccessCallback("team.example.test") ==
-      "https://team.example.test/cdn-cgi/access/callback")
     assert(Names.requireAllowedEmails(Seq("ada@example.test")) == Seq("ada@example.test"))
     assert(Names.requireAllowedEmails(Seq("ada@example.test", "ada.lovelace@example.test")) ==
       Seq("ada@example.test", "ada.lovelace@example.test"))

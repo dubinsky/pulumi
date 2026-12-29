@@ -4,8 +4,7 @@ import besom.{Context, Output}
 import besom.api.cloudflare.{ZeroTrustAccessIdentityProvider, ZeroTrustAccessIdentityProviderArgs}
 import besom.api.cloudflare.inputs.ZeroTrustAccessIdentityProviderConfigArgs
 
-// Account Google IdP. type google. clientId and clientSecret are Outputs, usually
-// GoogleOAuthClient("cloudflareAccess").clientId and .clientSecret. That client is
+// Account Google IdP. type google. oauthClient is usually GoogleOAuthClient("cloudflareAccess"),
 // shared by every Access app in the account.
 // Pulumi name is `accessIdentityProvider:<name>` (default `accessIdentityProvider:Google`).
 // Cloudflare provider 6.20.0 fails to plan an Access application whose allowed_idps
@@ -18,8 +17,7 @@ import besom.api.cloudflare.inputs.ZeroTrustAccessIdentityProviderConfigArgs
 // The one-time PIN IdP already on the account is left in place. An application that lists
 // only this IdP does not offer the PIN.
 final class GoogleAccessIdentityProvider(
-  clientId: Output[String],
-  clientSecret: Output[String],
+  oauthClient: GoogleOAuthClient,
   name: String = "Google"
 )(using ctx: Context, cloudFlare: CloudFlare) extends WithResources:
 
@@ -30,8 +28,8 @@ final class GoogleAccessIdentityProvider(
       name = name,
       `type` = Names.googleIdentityProviderType,
       config = ZeroTrustAccessIdentityProviderConfigArgs(
-        clientId = clientId,
-        clientSecret = clientSecret
+        clientId = oauthClient.clientId,
+        clientSecret = oauthClient.clientSecret
       )
     ),
     ResourceOptions.cloudflare()

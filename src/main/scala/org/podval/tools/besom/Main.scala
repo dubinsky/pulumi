@@ -93,7 +93,7 @@ abstract class Main(
     // zeroTrust is appended. Registration of the resources above stays in this order.
     // resources() and zeroTrust() run once. A second call would construct another carrier
     // and register another URN for anything those sequences build.
-    val zones: Seq[DnsZone] = dnsZones
+    val zones: DnsZones = DnsZones(dnsZones)
     val ownResources: Seq[WithResources] = this.resources(infraProject)
     val trust: Seq[WithResources] = zeroTrust(zones)
     val exportCarriers: Seq[StackExports] =
@@ -112,7 +112,7 @@ abstract class Main(
         adminsGroup
       ) ++
       groups ++
-      zones ++
+      zones.all ++
       ownResources ++
       trust
     )
@@ -138,20 +138,14 @@ abstract class Main(
 
   // Shared Pulumi organization roles. A stack filters or replaces this list
   // (`super.pulumiServiceAccountOrganizationRoles.filterNot(_ == "compute.admin")`).
-  // Unprefixed; OrganizationIam calls Names.iamRole.
+  // Unprefixed; ServiceAccount calls Names.iamRole.
   def pulumiServiceAccountOrganizationRoles: Seq[String] =
     Main.defaultPulumiServiceAccountOrganizationRoles
 
   // Read-only organization roles. A consumer overrides this the same way as the Pulumi list.
-  // Unprefixed; OrganizationIam calls Names.iamRole. The state-bucket object read is not in this list.
-  def grokBotServiceAccountOrganizationRoles: Seq[String] = Seq(
-    "browser",
-    "iam.securityReviewer",
-    "iam.serviceAccountViewer",
-    "serviceusage.serviceUsageViewer",
-    "billing.viewer",
-    "storage.bucketViewer"
-  )
+  // Unprefixed; ServiceAccount calls Names.iamRole. The state-bucket object read is not in this list.
+  def grokBotServiceAccountOrganizationRoles: Seq[String] =
+    Main.defaultGrokBotServiceAccountOrganizationRoles
 
   def organizationAdminsGroupOrganizationRoles: Seq[String]
   
@@ -163,7 +157,7 @@ abstract class Main(
   // Tunnel, Access application, and the Google IdP. Default empty, so a stack that does
   // not publish a homelab app does not read googleOAuth config. Called with the zones
   // dnsZones just returned, after that call.
-  def zeroTrust(zones: Seq[DnsZone])(using
+  def zeroTrust(zones: DnsZones)(using
     ctx: Context,
     cloudFlare: CloudFlare
   ): Seq[WithResources] = Seq.empty
@@ -180,8 +174,8 @@ abstract class Main(
     gcp: Gcp
   ): Seq[Group] = Seq.empty
 
-  // Stays Seq[WithResources] because AlterRebbe is a WithResources returning ProjectIam[ServiceAgent].
-  // A ComponentResource parent would change every child URN.
+  // Stays Seq[WithResources] because consumer resource groups (AlterRebbe, Games, Firebase)
+  // return multiple resources. A ComponentResource parent would change every child URN.
   def resources(infraProject: Project)(using
     ctx: Context,
     gcp: Gcp
@@ -224,6 +218,15 @@ object Main:
     "resourcemanager.projectCreator",
     "serviceusage.serviceUsageAdmin",
     "storage.admin"
+  )
+
+  private[besom] val defaultGrokBotServiceAccountOrganizationRoles: Seq[String] = Seq(
+    "browser",
+    "iam.securityReviewer",
+    "iam.serviceAccountViewer",
+    "serviceusage.serviceUsageViewer",
+    "billing.viewer",
+    "storage.bucketViewer"
   )
 
   // reserved is exportNames. groups follow resources, then zeroTrust.
