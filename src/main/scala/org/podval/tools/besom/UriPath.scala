@@ -1,8 +1,8 @@
 package org.podval.tools.besom
 
-opaque type UriPath = String
+private[besom] opaque type UriPath = String
 
-object UriPath:
+private[besom] object UriPath:
   def apply(value: String): UriPath =
     if !value.startsWith("/") || value.exists(_.isWhitespace) || value.contains("\"") then
       throw IllegalArgumentException(s"URI path is not valid: $value")

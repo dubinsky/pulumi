@@ -1,7 +1,7 @@
 package org.podval.tools.besom
 
 /** Parsed DNS record. MX carries priority. Other types do not. */
-enum Record derives CanEqual:
+private[besom] enum Record derives CanEqual:
   case A(
     label: String,
     target: String,

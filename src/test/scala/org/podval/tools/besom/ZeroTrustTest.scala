@@ -42,7 +42,7 @@ final class ZeroTrustTest extends AnyFunSuite:
     assert(Names.accessIdentityProviderPulumiName("Google") == "accessIdentityProvider:Google")
 
   test("access application is self-hosted, 24h, google-only, allow by email"):
-    assert(Names.accessSessionDuration == "24h")
+    assert(SessionDuration.Hours24.value == "24h")
     assert(Names.selfHostedAccessType == "self_hosted")
     assert(Names.accessAllowDecision == "allow")
     assert(Names.accessAllowPolicyName == "allow-emails")

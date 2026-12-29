@@ -1,7 +1,7 @@
 package org.podval.tools.besom
 
 /** Cloudflare TXT content. Quote once. Split a raw value longer than 255 characters. */
-object TxtValue:
+private[besom] object TxtValue:
   val maxChunk: Int = 255
 
   def quoted(raw: String): String =

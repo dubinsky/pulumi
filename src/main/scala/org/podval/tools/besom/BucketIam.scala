@@ -8,7 +8,7 @@ import besom.api.gcp.storage.{BucketIamMember, BucketIamMemberArgs}
 // pulumi import "gcp:storage/bucketIAMMember:BucketIAMMember" "<bucket>/allUsers/role:<role>" "b/<bucket> roles/<role> allUsers"
 // Account: the name segment is serviceAccount:$id@$projectId; member is serviceAccount.member.
 // pulumi import "gcp:storage/bucketIAMMember:BucketIAMMember" "<bucket>/serviceAccount:<id>@<project id>/role:<role>" "b/<bucket> roles/<role> serviceAccount:<id>@<project id>.iam.gserviceaccount.com"
-object BucketIam:
+private[besom] object BucketIam:
   private val allUsersMember: String = "allUsers"
 
   final class AllUsers(

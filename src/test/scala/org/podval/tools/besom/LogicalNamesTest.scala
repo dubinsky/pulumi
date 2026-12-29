@@ -90,7 +90,7 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.replaceCnamePulumiName(domain, "www") == "dnsRecord:alias.test-A-www")
     assert(Names.replaceCnameAlias(domain, "www") == "dnsRecord:alias.test-CNAME-www")
 
-  test("OrganizationIam terraform@example-infra billing.admin"):
+  test("organization IAM terraform@example-infra billing.admin"):
     assert(Names.serviceAccountPulumiName("terraform", "example-infra") == "serviceAccount:terraform@example-infra")
     assert(Names.organizationIamName("serviceAccount:terraform@example-infra", "billing.admin") ==
       "serviceAccount:terraform@example-infra/role:billing.admin")
