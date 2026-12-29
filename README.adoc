@@ -508,10 +508,11 @@ To find out CloudFlare account id, copy it using the three dots menu in the Clou
 === Zero Trust homelab
 
 `Main.zeroTrust` is empty unless a stack overrides it.
-The building blocks are `RemoteTunnel`, `DnsZone.proxiedCname` (called by the tunnel), `SelfHostedAccess`,
-`GoogleAccessIdentityProvider`, and `GoogleOAuthClient`.
+The building blocks are `TunnelledApp` (one app behind a dedicated tunnel and Access), `RemoteTunnel` with
+`RemoteTunnel.Route` (one or more public hostnames on a single tunnel), `DnsZone.proxiedCname` (called by the tunnel),
+`SelfHostedAccess` (bound to a `RemoteTunnel.Route`), `GoogleAccessIdentityProvider`, and `GoogleOAuthClient`.
 
-A remotely-managed tunnel (`configSrc` `cloudflare`) sends one public hostname to an origin HTTP service with
+A remotely-managed tunnel (`configSrc` `cloudflare`) sends each route's public hostname to its origin HTTP service with
 `httpHostHeader` set to that hostname, then `http_status:404`.
 The orange-cloud CNAME target is `<tunnel uuid>.cfargotunnel.com`.
 The tunnel secret is 32 random bytes.

@@ -4,7 +4,7 @@ package org.podval.tools.besom
 private[besom] object ZoneRecords:
   val googleHostedCname: String = "ghs.googlehosted.com"
   val bucketCname: String = "c.storage.googleapis.com"
-  
+
   // Apex DNS name. SPF, verification TXT, MX, and CAA all use this.
   // SPF and verification TXT used to send the zone domain. Their Pulumi names changed,
   // and legacyApexTxtPulumiName is the alias that adopts the old resources.
@@ -13,12 +13,12 @@ private[besom] object ZoneRecords:
   val caaDnsName: String = apexDnsName
   val dkimDnsName: String = "google._domainkey"
   val dmarcDnsName: String = "_dmarc"
-  
+
   // Record is the parsed DNS record. RecordSpec remains as the type name tests already lock.
   type RecordSpec = Record
-  
+
   private val orangeCloudA: String = "192.0.2.1"
-  
+
   def apexAndWwwRecords(domain: String, www: String, proxied: Boolean, mode: ApexMode): Seq[Record] =
     mode match
       case ApexMode.Alias =>
@@ -36,29 +36,29 @@ private[besom] object ZoneRecords:
           Record.Cname("@", s"www.$domain", orangeCloud = proxied),
           Record.Cname("www", www, orangeCloud = proxied)
         )
-  
+
   // Extra CNAMEs stay DNS-only, except a BUCKET target, which is orange-cloud.
   // A GOOGLEHOSTED or BUCKET target does not select an apex mode.
   def extraCname(name: String, target: String): Record =
     Record.Cname(name, target, orangeCloud = target == bucketCname)
-  
+
   // Declaration order. Empty when the zone has no website-bucket CNAME.
   def bucketCnameLabels(cnames: Seq[(String, String)]): Seq[String] =
     cnames.collect { case (label, target) if target == bucketCname => label }
-  
+
   // Extra CNAME labels are relative. Configuration-rule http.host is the FQDN.
   def bucketCnameHost(domain: String, label: String): String =
     s"$label.$domain"
-  
+
   def bucketCnameHosts(domain: String, cnames: Seq[(String, String)]): Seq[String] =
     bucketCnameLabels(cnames).map(label => bucketCnameHost(domain, label))
-  
+
   def bucketSslRuleDescription(host: String): String =
     s"$host Flexible SSL"
-  
+
   def configRulesetDescription(domain: String): String =
     s"$domain bucket website SSL"
-  
+
   // Alias and Google origin are "on". An ordinary zone is "on" only when alwaysUseHttps is set.
   // Ordinary without that flag is "off". Omitting the setting left a previous "on" in place.
   def httpsSetting(
@@ -66,7 +66,7 @@ private[besom] object ZoneRecords:
     mode: ApexMode
   ): String =
     if alwaysUseHttps || mode != ApexMode.Ordinary then "on" else "off"
-  
+
   // When the direct Resource(...) calls inside DnsZone.resources register.
   // Zone is not here. It registered when the DnsZone was constructed, during dnsZones().
   // ExtraCnames may also register the bucket Flexible SSL ruleset.
@@ -84,12 +84,12 @@ private[besom] object ZoneRecords:
     ZoneStep.Caa,
     ZoneStep.Redirects
   )
-  
+
   // Cloudflare stores TXT content with the surrounding quotes.
   // SPF and DMARC use this. Verification callers pass the raw value and this wraps it.
   // DKIM is the exception: the caller already included the quotes.
   def quoteTxt(value: String): String = TxtValue.quoted(value)
-  
+
   // Identity of an extra apex TXT. First 8 hex chars of SHA-256 over the raw UTF-8 value,
   // not the quoted content. The same value is the same resource; callers pass distinct values.
   // SPF stays on dnsRecord:<zone>-TXT-@. This id is the suffix that avoids that name.
@@ -97,17 +97,17 @@ private[besom] object ZoneRecords:
     val digest = java.security.MessageDigest.getInstance("SHA-256")
     val bytes = digest.digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8))
     bytes.take(4).map(b => "%02x".format(b & 0xff)).mkString
-  
+
   private val spfRefuse: String = quoteTxt("v=spf1 -all")
   private val spfGoogle: String = quoteTxt("v=spf1 include:_spf.google.com ~all")
   private val mxTarget: String = "smtp.google.com"
   // RFC 7505: MX 0 . tells receivers the domain does not accept mail.
   private val nullMxTarget: String = "."
   private val nullMxPriority: Double = 0
-  
+
   def defaultDmarcPolicy(dkim: Boolean): DnsZone.DmarcPolicy =
     if dkim then DnsZone.DmarcPolicy.None() else DnsZone.DmarcPolicy.Reject()
-  
+
   def dmarcTxt(policy: DnsZone.DmarcPolicy): String =
     val (disposition, rua) = policy match
       case DnsZone.DmarcPolicy.None(rua) => "none" -> rua
@@ -121,7 +121,7 @@ private[besom] object ZoneRecords:
       case None =>
         s"v=DMARC1; p=$disposition"
     quoteTxt(body)
-  
+
   // No Workspace mail: refuse spoofing on unused names, and publish null MX.
   // Some DKIM: the caller's TXT, quotes included, is not wrapped again.
   // dmarc None keeps the path default. A caller policy replaces that default on either path.
@@ -149,7 +149,7 @@ private[besom] object ZoneRecords:
     ))
     if verifications.isEmpty then mail
     else mail ++ verifications.map(verificationRecord(domain, _))
-  
+
   private def verificationRecord(domain: String, value: String): Record =
     val id = verificationId(value)
     Record.Txt(
@@ -158,7 +158,7 @@ private[besom] object ZoneRecords:
       suffix = Some(id),
       alias = Some(legacyApexTxtPulumiName(domain, id))
     )
-  
+
   // Logical name of an apex TXT from when its DNS name was the zone domain.
   // SPF is dnsRecord:<zone>-TXT-<zone>. A verification adds -<id>.
   // The resource name is now dnsRecord:<zone>-TXT-@[-<id>]. Keep this until every stack
@@ -168,7 +168,7 @@ private[besom] object ZoneRecords:
 
   def legacyApexTxtPulumiName(domain: String, suffix: String): String =
     Names.dnsRecordPulumiName(domain, "TXT", domain, suffix)
-  
+
   val alwaysUseHttpsSettingId: String = "always_use_https"
   val minTlsSettingId: String = "min_tls_version"
   val minTlsValue: String = "1.2"
@@ -181,14 +181,13 @@ private[besom] object ZoneRecords:
   val caaFlags: Int = 0
   // Cloudflare automatic TTL. CAA passes this Int. record widens it to Double, as `ttl = 1` did.
   val cloudflareAutomaticTtl: Int = 1
-  
+
   def caaPairs: Seq[(String, String)] =
     for
       tag <- Seq("issue", "issuewild")
       ca <- Seq("pki.goog", "letsencrypt.org")
     yield tag -> ca
-  
-  
+
   // @ and www are the apex records. An extra CNAME on either label shares their Pulumi name,
   // or the replaceCname alias of an A record. Duplicate labels share one Pulumi name.
   // _dmarc is a mail TXT on every zone. google._domainkey is a mail TXT when dkim is set.
@@ -213,16 +212,16 @@ private[besom] object ZoneRecords:
       throw IllegalArgumentException(
         s"CNAME label ${reservedMail.mkString(", ")} is already used by the mail records in zone $domain"
       )
-  
+
   // _dmarc always. google._domainkey when the zone writes the DKIM TXT.
   def mailCnameLabels(dkim: Boolean): Set[String] =
     val dmarc = Set(dmarcDnsName)
     if dkim then dmarc + dkimDnsName else dmarc
-  
+
   private def rejectMixedCaseLabel(domain: String, label: String): Unit =
     if label != label.toLowerCase(java.util.Locale.ROOT) then
       throw IllegalArgumentException(s"CNAME label $label is not lowercase in zone $domain")
-  
+
   def rejectDuplicateVerifications(domain: String, verifications: Seq[String]): Unit =
     val ids = verifications.map(verificationId)
     val duplicated = ids.diff(ids.distinct).distinct
@@ -230,16 +229,18 @@ private[besom] object ZoneRecords:
       throw IllegalArgumentException(
         s"duplicate verification id ${duplicated.mkString(", ")} in zone $domain"
       )
-  
+
   // Taken labels start as @, www, the mail labels this zone creates, and the extra CNAMEs.
   // proxiedCname claims the next host. A second claim of the same label is the same Pulumi name.
   final class CnameClaims(domain: String, extra: Seq[String], dkim: Boolean):
     extra.foreach(rejectMixedCaseLabel(domain, _))
     private var taken: Set[String] = Set(apexDnsName, "www") ++ mailCnameLabels(dkim) ++ extra
-    def claim(host: String): Unit =
+    def check(host: String): Unit =
       rejectMixedCaseLabel(domain, host)
       if taken.contains(host) then
         throw IllegalArgumentException(
           s"proxied CNAME label $host is already used in zone $domain"
         )
+    def claim(host: String): Unit =
+      check(host)
       taken = taken + host

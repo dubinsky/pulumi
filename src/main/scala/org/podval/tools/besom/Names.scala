@@ -64,5 +64,3 @@ private[besom] object Names:
   inline def accessApplicationPulumiName(name: String): String = s"accessApplication:$name"
   inline def accessIdentityProviderPulumiName(name: String): String = s"accessIdentityProvider:$name"
   inline val googleOAuthNamespace = "googleOAuth"
-
-

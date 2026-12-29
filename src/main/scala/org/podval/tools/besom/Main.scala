@@ -25,7 +25,7 @@ abstract class Main(
         Names.requireInfraProjectId(configured, infraProjectId.value)
       }
     )
-    
+
     given cloudFlare: CloudFlare = CloudFlare(
       cloudFlareAccountId
     )
@@ -148,7 +148,7 @@ abstract class Main(
     Main.defaultGrokBotServiceAccountOrganizationRoles
 
   def organizationAdminsGroupOrganizationRoles: Seq[String]
-  
+
   def dnsZones(using
     ctx: Context,
     cloudFlare: CloudFlare
