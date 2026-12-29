@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- change: remove unused `AccessNames.accessSessionDuration`, `TunnelService.Status404`, and `CloudFlare`'s unused `Context` parameter; restrict internal-only types (`GroupRole`, `Record`, `TxtValue`, `Role`, `Email`, `Hostname`, `UriPath`, `ZoneLabel`, `BucketIam`, `ServiceAccountKey`) to `private[besom]`; anonymize test IDs.
 - change: remove unused IAM/DNS abstractions (`OrganizationIam`, `ServiceAgent`, `Principal`, `IamBindings.eachRole`, `Role.custom`, `Web.Custom`, `Record.Cname.replace`, `ZoneRecords.apexMode`, `AccessNames.cloudflareAccessCallback`, `TunnelToken.dnsLabel`), switch `BucketIam.AllUsers` to a static member string, fix stale `AlterRebbe` comments, and lock `defaultGrokBotServiceAccountOrganizationRoles`.
 - change: replace `Bucket`'s `(website, isPublic)` pair with a single `Bucket.Access` (`Private`, `Public`, `Website(Bucket.Pages)`) ADT so private website and 0-page website buckets cannot be constructed.
 - change: pass `DnsZones` (validating distinct zone domains with `zones(domain)` lookup) to `Main.zeroTrust`, pass `GoogleOAuthClient` directly to `GoogleAccessIdentityProvider`, and pass `GoogleAccessIdentityProvider` directly to `SelfHostedAccess`.

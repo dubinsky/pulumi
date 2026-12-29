@@ -1,8 +1,8 @@
 package org.podval.tools.besom
 
-opaque type ZoneLabel = String
+private[besom] opaque type ZoneLabel = String
 
-object ZoneLabel:
+private[besom] object ZoneLabel:
   /** `gramps.podval.org` in zone `podval.org` is the record name `gramps`. */
   def parse(hostname: String, zoneDomain: String): ZoneLabel =
     val suffix = "." + zoneDomain

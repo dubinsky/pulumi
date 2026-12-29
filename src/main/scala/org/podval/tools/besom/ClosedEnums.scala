@@ -22,13 +22,11 @@ enum SessionDuration derives CanEqual:
 
 enum TunnelService derives CanEqual:
   case Http(url: String)
-  case Status404
 
   def value: String = this match
     case Http(url) => url
-    case Status404 => "http_status:404"
 
-enum GroupRole derives CanEqual:
+private[besom] enum GroupRole derives CanEqual:
   case Member
   case Owner
   case Manager

@@ -7,7 +7,7 @@ import besom.api.gcp.serviceaccount.{IamMember, IamMemberArgs, Key, KeyArgs}
 // account before the key resource. grok-bot does not: iam.serviceAccountViewer covers keys.get.
 // The provider returns the JSON base64-encoded. credentials is the decoded JSON, a secret
 // Output. Main exports it as grokBotKey. The program does not write a file.
-final class ServiceAccountKey(
+private[besom] final class ServiceAccountKey(
   account: ServiceAccount,
   keyAdmins: Seq[(String, ServiceAccount)]
 )(using ctx: Context) extends WithResources:

@@ -1,8 +1,8 @@
 package org.podval.tools.besom
 
-opaque type Role = String
+private[besom] opaque type Role = String
 
-object Role:
+private[besom] object Role:
   def predefined(id: String): Role =
     if id.isEmpty || id.startsWith("roles/") then
       throw IllegalArgumentException(s"IAM role is not an unprefixed id: $id")

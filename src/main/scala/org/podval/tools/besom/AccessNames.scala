@@ -2,7 +2,6 @@ package org.podval.tools.besom
 
 // Access application names and Google OAuth config keys.
 private[besom] object AccessNames:
-  val accessSessionDuration: String = "24h"
   val selfHostedAccessType: String = "self_hosted"
   val accessAllowDecision: String = "allow"
   val accessAllowPolicyName: String = "allow-emails"

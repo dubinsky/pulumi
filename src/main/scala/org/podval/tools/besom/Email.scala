@@ -1,8 +1,8 @@
 package org.podval.tools.besom
 
-opaque type Email = String
+private[besom] opaque type Email = String
 
-object Email:
+private[besom] object Email:
   def apply(value: String): Email =
     val bad =
       value != value.trim ||

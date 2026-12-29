@@ -6,7 +6,7 @@ import java.nio.charset.StandardCharsets
 import java.util.Base64
 
 final class ServiceAccountCredentialsTest extends AnyFunSuite:
-  private val json = """{"client_email": "a@podval-infra.iam.gserviceaccount.com", "private_key": "b"}"""
+  private val json = """{"client_email": "a@example-infra.iam.gserviceaccount.com", "private_key": "b"}"""
 
   test("plain JSON is kept and a trailing newline is dropped"):
     assert(ServiceAccountCredentials.json(json) == json)
