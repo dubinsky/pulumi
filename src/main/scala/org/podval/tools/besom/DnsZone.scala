@@ -76,7 +76,9 @@ final class DnsZone(
   dmarc: Option[DnsZone.DmarcPolicy] = None
 )(using ctx: Context, cloudFlare: CloudFlare) extends WithResources:
 
-  // Before Zone(), so a bad name does not register the zone and then fail.
+  // Before Zone(), so a duplicate or reserved CNAME label, a duplicate verification id,
+  // a bad path redirect, a bad alias or Google-origin redirect host, or a mixed-case
+  // CNAME claim does not register the zone and then fail.
   Names.rejectDuplicateCnames(domain, cnames, dkim.isDefined)
   Names.rejectDuplicateVerifications(domain, verifications)
   Names.requirePathRedirects(
