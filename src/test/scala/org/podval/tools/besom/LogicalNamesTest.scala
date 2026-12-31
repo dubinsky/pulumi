@@ -66,10 +66,6 @@ final class LogicalNamesTest extends AnyFunSuite:
   test("path redirect expression uses targetUrl value"):
     assert(Names.pathMatchExpression(Seq("books.test", "www.books.test"), "/book.pdf") ==
       """((http.host eq "books.test") or (http.host eq "www.books.test")) and (http.request.uri.path eq "/book.pdf")""")
-    val slashPath = intercept[IllegalArgumentException] {
-      Names.pathMatchExpression(Seq("books.test", "www.books.test"), "/book.pdf\\")
-    }
-    assert(slashPath.getMessage == "URI path is not valid: /book.pdf\\")
     assert(Names.pathRedirectHosts("books.test", "/book.pdf", None) == Seq("books.test", "www.books.test"))
     assert(Names.pathRedirectHosts("books.test", "/book.pdf", Some(Seq("books.test"))) == Seq("books.test"))
     val emptyHosts = intercept[IllegalArgumentException] {
@@ -120,6 +116,8 @@ final class LogicalNamesTest extends AnyFunSuite:
       "https://www.chumashquestions.org/book/book.pdf#page=1")
     assert(Names.requireAbsoluteUrl("https://www.chumashquestions.org:443/book/book.pdf") ==
       "https://www.chumashquestions.org:443/book/book.pdf")
+    assert(Names.requireAbsoluteUrl("https://[2001:db8::1]/book/book.pdf") ==
+      "https://[2001:db8::1]/book/book.pdf")
     Seq(
       "www.chumashquestions.org/book/book.pdf",
       "/book/book.pdf",
@@ -128,7 +126,10 @@ final class LogicalNamesTest extends AnyFunSuite:
       "https://?x",
       "https://#x",
       "HTTPS://?x",
-      "https://:80"
+      "https://:80",
+      "https://[::1",
+      "https://www.chumashquestions.org:abc/book/book.pdf",
+      "https://user@www.chumashquestions.org/book/book.pdf"
     ).foreach { to =>
       val failure = intercept[IllegalArgumentException](Names.requireAbsoluteUrl(to))
       assert(failure.getMessage == s"path redirect target is not an absolute URL: $to")

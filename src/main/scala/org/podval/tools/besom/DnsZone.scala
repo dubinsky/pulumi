@@ -16,7 +16,8 @@ object DnsZone:
 
   /** Exact-path 301. `path` starts with `/` and is `http.request.uri.path`
     * (no query, fragment, backslash, quote, or whitespace). `to` is an absolute
-    * URL whose scheme is `http` or `https` in any case, and whose host is non-empty.
+    * URL parsed as `http` or `https` in any case, with a host and no userinfo.
+    * Userinfo is rejected because the target is a public `Location`. An IPv6 host is allowed.
     * `to` must not include a query: the rule sets `preserveQueryString`, and Cloudflare
     * then replaces any query on the target with the request query, or drops it when the
     * request has none. A fragment on `to` is kept. Resolved `hosts` must be lowercase.
@@ -76,9 +77,9 @@ final class DnsZone(
   dmarc: Option[DnsZone.DmarcPolicy] = None
 )(using ctx: Context, cloudFlare: CloudFlare) extends WithResources:
 
-  // Before Zone(), so a duplicate or reserved CNAME label, a duplicate verification id,
-  // a bad path redirect, a bad alias or Google-origin redirect host, or a mixed-case
-  // CNAME claim does not register the zone and then fail.
+  // Before Zone(), so a duplicate, reserved, or mixed-case extra CNAME label,
+  // a duplicate verification id, a bad path redirect, a bad alias or Google-origin
+  // redirect host, or a mixed-case extra CNAME claim does not register the zone and then fail.
   Names.rejectDuplicateCnames(domain, cnames, dkim.isDefined)
   Names.rejectDuplicateVerifications(domain, verifications)
   Names.requirePathRedirects(
