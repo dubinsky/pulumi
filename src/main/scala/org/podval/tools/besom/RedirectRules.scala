@@ -37,7 +37,13 @@ private[besom] object RedirectRules:
       if to.regionMatches(true, 0, "https://", 0, "https://".length) then to.drop("https://".length)
       else if to.regionMatches(true, 0, "http://", 0, "http://".length) then to.drop("http://".length)
       else ""
-    val host = rest.takeWhile(ch => ch != '/' && ch != '?' && ch != '#')
+    val authority = rest.takeWhile(ch => ch != '/' && ch != '?' && ch != '#')
+    val hostPort =
+      if authority.contains('@') then authority.reverse.takeWhile(_ != '@').reverse
+      else authority
+    val host =
+      if hostPort.startsWith("[") then hostPort.drop(1).takeWhile(_ != ']')
+      else hostPort.takeWhile(_ != ':')
     if host.isEmpty || to.exists(_.isWhitespace) then
       throw IllegalArgumentException(s"path redirect target is not an absolute URL: $to")
     if rest.takeWhile(_ != '#').contains('?') then

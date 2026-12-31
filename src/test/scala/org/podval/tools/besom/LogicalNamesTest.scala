@@ -81,7 +81,11 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.redirectStatusCode == 301)
     assert(Names.redirectPreserveQueryString == true)
 
-  test("UriPath rejects quote, missing slash, whitespace, query, and fragment"):
+  test("UriPath rejects quote, missing slash, whitespace, backslash, query, and fragment"):
+    val backslash = intercept[IllegalArgumentException] {
+      Names.pathMatchExpression(Seq("books.test"), "/book.pdf\\")
+    }
+    assert(backslash.getMessage == "URI path is not valid: /book.pdf\\")
     val quoted = intercept[IllegalArgumentException] {
       Names.pathMatchExpression(Seq("books.test"), "/book\".pdf")
     }
@@ -114,6 +118,8 @@ final class LogicalNamesTest extends AnyFunSuite:
       "HTTP://www.chumashquestions.org/book/book.pdf")
     assert(Names.requireAbsoluteUrl("https://www.chumashquestions.org/book/book.pdf#page=1") ==
       "https://www.chumashquestions.org/book/book.pdf#page=1")
+    assert(Names.requireAbsoluteUrl("https://www.chumashquestions.org:443/book/book.pdf") ==
+      "https://www.chumashquestions.org:443/book/book.pdf")
     Seq(
       "www.chumashquestions.org/book/book.pdf",
       "/book/book.pdf",
@@ -121,7 +127,8 @@ final class LogicalNamesTest extends AnyFunSuite:
       "https:///book",
       "https://?x",
       "https://#x",
-      "HTTPS://?x"
+      "HTTPS://?x",
+      "https://:80"
     ).foreach { to =>
       val failure = intercept[IllegalArgumentException](Names.requireAbsoluteUrl(to))
       assert(failure.getMessage == s"path redirect target is not an absolute URL: $to")
