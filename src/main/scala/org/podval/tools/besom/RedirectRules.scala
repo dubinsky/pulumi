@@ -29,24 +29,23 @@ private[besom] object RedirectRules:
       throw IllegalArgumentException(s"path redirect $path in zone $domain has no hosts")
     resolved
 
-  // Absolute http(s) URL with a host. Scheme match is case-insensitive; the value is sent unchanged.
+  // Absolute http(s) URL parsed by java.net.URI. Scheme match is case-insensitive; the value is sent unchanged.
   // A missing scheme is sent unchanged and browsers treat it as a relative path.
+  // Userinfo is rejected: this target is a public Location, and credentials do not belong in it.
   // preserveQueryString is true, so Cloudflare drops a query on this target.
   def requireAbsoluteUrl(to: String): String =
-    val rest =
-      if to.regionMatches(true, 0, "https://", 0, "https://".length) then to.drop("https://".length)
-      else if to.regionMatches(true, 0, "http://", 0, "http://".length) then to.drop("http://".length)
-      else ""
-    val authority = rest.takeWhile(ch => ch != '/' && ch != '?' && ch != '#')
-    val hostPort =
-      if authority.contains('@') then authority.reverse.takeWhile(_ != '@').reverse
-      else authority
-    val host =
-      if hostPort.startsWith("[") then hostPort.drop(1).takeWhile(_ != ']')
-      else hostPort.takeWhile(_ != ':')
-    if host.isEmpty || to.exists(_.isWhitespace) then
+    if to.exists(_.isWhitespace) then
       throw IllegalArgumentException(s"path redirect target is not an absolute URL: $to")
-    if rest.takeWhile(_ != '#').contains('?') then
+    val uri =
+      try java.net.URI(to)
+      catch
+        case _: java.net.URISyntaxException =>
+          throw IllegalArgumentException(s"path redirect target is not an absolute URL: $to")
+    val scheme = Option(uri.getScheme).map(_.toLowerCase(java.util.Locale.ROOT)).getOrElse("")
+    val host = Option(uri.getHost).getOrElse("")
+    if (scheme != "http" && scheme != "https") || host.isEmpty || uri.getRawUserInfo != null then
+      throw IllegalArgumentException(s"path redirect target is not an absolute URL: $to")
+    if uri.getRawQuery != null then
       throw IllegalArgumentException(
         s"path redirect target must not include a query; preserveQueryString drops it: $to"
       )
