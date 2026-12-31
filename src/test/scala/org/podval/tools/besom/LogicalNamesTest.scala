@@ -66,6 +66,10 @@ final class LogicalNamesTest extends AnyFunSuite:
   test("path redirect expression uses targetUrl value"):
     assert(Names.pathMatchExpression(Seq("books.test", "www.books.test"), "/book.pdf") ==
       """((http.host eq "books.test") or (http.host eq "www.books.test")) and (http.request.uri.path eq "/book.pdf")""")
+    val slashPath = intercept[IllegalArgumentException] {
+      Names.pathMatchExpression(Seq("books.test", "www.books.test"), "/book.pdf\\")
+    }
+    assert(slashPath.getMessage == "URI path is not valid: /book.pdf\\")
     assert(Names.pathRedirectHosts("books.test", "/book.pdf", None) == Seq("books.test", "www.books.test"))
     assert(Names.pathRedirectHosts("books.test", "/book.pdf", Some(Seq("books.test"))) == Seq("books.test"))
     val emptyHosts = intercept[IllegalArgumentException] {
@@ -76,6 +80,94 @@ final class LogicalNamesTest extends AnyFunSuite:
       "/book.pdf -> https://www.books.test/book/book.pdf")
     assert(Names.redirectStatusCode == 301)
     assert(Names.redirectPreserveQueryString == true)
+
+  test("UriPath rejects quote, missing slash, whitespace, query, and fragment"):
+    val quoted = intercept[IllegalArgumentException] {
+      Names.pathMatchExpression(Seq("books.test"), "/book\".pdf")
+    }
+    assert(quoted.getMessage == "URI path is not valid: /book\".pdf")
+    val missingSlash = intercept[IllegalArgumentException] {
+      Names.pathMatchExpression(Seq("books.test"), "book.pdf")
+    }
+    assert(missingSlash.getMessage == "URI path is not valid: book.pdf")
+    val spaced = intercept[IllegalArgumentException] {
+      Names.pathMatchExpression(Seq("books.test"), "/book pdf")
+    }
+    assert(spaced.getMessage == "URI path is not valid: /book pdf")
+    val query = intercept[IllegalArgumentException] {
+      Names.pathMatchExpression(Seq("books.test"), "/book.pdf?x")
+    }
+    assert(query.getMessage == "URI path is not valid: /book.pdf?x")
+    val fragment = intercept[IllegalArgumentException] {
+      Names.pathMatchExpression(Seq("books.test"), "/book.pdf#x")
+    }
+    assert(fragment.getMessage == "URI path is not valid: /book.pdf#x")
+
+  test("path redirect target must be an absolute http or https URL"):
+    val openTorah = "https://www.chumashquestions.org/book/book.pdf"
+    assert(Names.requireAbsoluteUrl(openTorah) == openTorah)
+    assert(Names.requireAbsoluteUrl("http://www.chumashquestions.org/book/book.pdf") ==
+      "http://www.chumashquestions.org/book/book.pdf")
+    assert(Names.requireAbsoluteUrl("https://www.chumashquestions.org/book/book.pdf?download=1") ==
+      "https://www.chumashquestions.org/book/book.pdf?download=1")
+    assert(Names.requireAbsoluteUrl("https://www.chumashquestions.org/book/book.pdf#page=1") ==
+      "https://www.chumashquestions.org/book/book.pdf#page=1")
+    Seq(
+      "www.chumashquestions.org/book/book.pdf",
+      "/book/book.pdf",
+      "https://",
+      "https:///book"
+    ).foreach { to =>
+      val failure = intercept[IllegalArgumentException](Names.requireAbsoluteUrl(to))
+      assert(failure.getMessage == s"path redirect target is not an absolute URL: $to")
+    }
+    val spaced = intercept[IllegalArgumentException] {
+      Names.requireAbsoluteUrl("https://www.chumashquestions.org/book pdf")
+    }
+    assert(spaced.getMessage ==
+      "path redirect target is not an absolute URL: https://www.chumashquestions.org/book pdf")
+
+  test("requirePathRedirect rejects a bad path and a bad custom host"):
+    val badPath = intercept[IllegalArgumentException] {
+      Names.requirePathRedirect("books.test", "book.pdf", "https://www.books.test/book.pdf", None)
+    }
+    assert(badPath.getMessage == "URI path is not valid: book.pdf")
+    val badHost = intercept[IllegalArgumentException] {
+      Names.requirePathRedirect(
+        "books.test",
+        "/book.pdf",
+        "https://www.books.test/book.pdf",
+        Some(Seq("books.test\""))
+      )
+    }
+    assert(badHost.getMessage == "hostname is not valid: books.test\"")
+
+  test("path redirect hosts must be lowercase; mixed-case domain fails only via default hosts"):
+    val mixedCustom = intercept[IllegalArgumentException] {
+      Names.requirePathRedirect(
+        "books.test",
+        "/book.pdf",
+        "https://www.books.test/book.pdf",
+        Some(Seq("WWW.books.test"))
+      )
+    }
+    assert(mixedCustom.getMessage == "path redirect host WWW.books.test is not lowercase in zone books.test")
+    val mixedDefault = intercept[IllegalArgumentException] {
+      Names.requirePathRedirect("Books.test", "/book.pdf", "https://www.books.test/book.pdf", None)
+    }
+    assert(mixedDefault.getMessage == "path redirect host Books.test is not lowercase in zone Books.test")
+    assert(Names.requirePathRedirect(
+      "books.test",
+      "/book.pdf",
+      "https://www.books.test/book.pdf",
+      Some(Seq("books.test", "www.books.test"))
+    ) == Seq("books.test", "www.books.test"))
+    assert(Names.requirePathRedirect(
+      "Books.test",
+      "/book.pdf",
+      "https://www.books.test/book.pdf",
+      Some(Seq("books.test"))
+    ) == Seq("books.test"))
 
   test("alias alias.test rule description and ruleset description"):
     val domain = "alias.test"

@@ -14,7 +14,9 @@ object DnsZone:
   val GOOGLEHOSTED: String = Names.googleHostedCname
   val BUCKET: String = Names.bucketCname
 
-  /** Exact-path 301. `path` is `http.request.uri.path` (no query). `to` is an absolute URL.
+  /** Exact-path 301. `path` starts with `/` and is `http.request.uri.path`
+    * (no query, fragment, backslash, quote, or whitespace). `to` is an absolute
+    * `http://` or `https://` URL. Resolved `hosts` must be lowercase.
     * `hosts` defaults to the zone apex and `www`. An empty list fails before the zone is registered.
     */
   final case class PathRedirect(path: String, to: String, hosts: Option[Seq[String]] = None)
@@ -75,7 +77,7 @@ final class DnsZone(
   Names.rejectDuplicateCnames(domain, cnames, dkim.isDefined)
   Names.rejectDuplicateVerifications(domain, verifications)
   pathRedirects.foreach { redirect =>
-    Names.pathRedirectHosts(domain, redirect.path, redirect.hosts)
+    Names.requirePathRedirect(domain, redirect.path, redirect.to, redirect.hosts)
   }
   // Alias and Google origin interpolate the redirect target into a quoted Cloudflare expression.
   Names.hostRedirectFor(domain, Web.www(web), Web.apexMode(web)).foreach { spec =>
@@ -242,12 +244,10 @@ final class DnsZone(
   )
 
   private def pathRedirectRule(redirect: DnsZone.PathRedirect): RulesetRuleArgs =
+    val hosts = Names.requirePathRedirect(domain, redirect.path, redirect.to, redirect.hosts)
     redirectRule(
       Names.pathRuleDescription(redirect.path, redirect.to),
-      Names.pathMatchExpression(
-        Names.pathRedirectHosts(domain, redirect.path, redirect.hosts),
-        redirect.path
-      ),
+      Names.pathMatchExpression(hosts, redirect.path),
       RulesetRuleActionParametersFromValueTargetUrlArgs(value = redirect.to)
     )
 

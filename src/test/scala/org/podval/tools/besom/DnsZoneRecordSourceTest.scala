@@ -14,6 +14,18 @@ final class DnsZoneRecordSourceTest extends AnyFunSuite:
       }
       .getOrElse(throw IllegalStateException("pulumi checkout root was not found from " + Path.of("").toAbsolutePath))
 
+  test("DnsZone validates path redirects before Zone and pathRedirectRule uses requirePathRedirect"):
+    val source = Files.readString(root.resolve("src/main/scala/org/podval/tools/besom/DnsZone.scala"))
+    val constructor = source.substring(0, source.indexOf("private val zone:"))
+    assert(constructor.contains("Names.requirePathRedirect(domain, redirect.path, redirect.to, redirect.hosts)"))
+    assert(constructor.contains("Hostname(spec.to)"))
+    val ruleStart = source.indexOf("private def pathRedirectRule(")
+    if ruleStart < 0 then fail("pathRedirectRule was not found")
+    val ruleBody = source.substring(ruleStart, source.indexOf("private def redirectRule(hosts:", ruleStart))
+    assert(ruleBody.contains("Names.requirePathRedirect(domain, redirect.path, redirect.to, redirect.hosts)"))
+    assert(ruleBody.contains("Names.pathMatchExpression(hosts, redirect.path)"))
+    assert(!ruleBody.contains("Names.pathRedirectHosts("))
+
   test("DnsZone.record calls dnsRecordChoice and maps each arm"):
     val source = Files.readString(root.resolve("src/main/scala/org/podval/tools/besom/DnsZone.scala"))
     val body = recordBody(source)
