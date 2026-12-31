@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 - change: `ProjectIam.users` rejects a repeated user before registering bindings.
-- change: `DnsZone.dmarc` `rua` is a list of mailboxes, emitted as comma-separated `mailto:` URIs. Omitting `rua` writes no `rua`. An explicit empty list fails. Duplicate mailboxes fail case-insensitively. A single mailbox stays available as a string overload.
+- change: `DnsZone.dmarc` `rua` is a list of mailboxes, emitted as comma-separated `mailto:` URIs. Omitting `rua` writes no `rua`. An explicit empty list fails. Duplicate mailboxes fail case-insensitively. A single mailbox stays available as a string overload. Callers of `DmarcPolicy.None(Some("mailbox"))` switch to the string or Seq form.
 - change: allowed emails reject a repeated address, and path redirects reject the same path when the resolved hosts intersect.
 - change: host-redirect hosts and targets, bucket Flexible-SSL hosts, and path-redirect hosts are lowercased in Cloudflare expressions. Pulumi names keep the zone domain as given.
 - fix: a path-redirect target converts a Unicode host with `IDN.toASCII`, and rejects an empty port, port 0, and a port above 65535. An underscore host stays rejected.

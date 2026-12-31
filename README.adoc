@@ -498,7 +498,7 @@ My Profile), with `Edit` on all zones in the account:
 - SSL/TLS encryption mode Full on every zone. Bucket website hosts still override that to Flexible.
 - Workspace mail: `smtp.google.com`, SPF, DKIM, DMARC `p=none`
 - Names with no mail: SPF `-all`, null MX (`0 .`), and DMARC `p=reject`
-- `DnsZone.dmarc` overrides the DMARC policy and optional `rua` mailboxes. The library writes comma-separated `mailto:` URIs. Defaults stay as above.
+- `DnsZone.dmarc` overrides the DMARC policy and optional `rua` mailboxes. The library writes comma-separated `mailto:` URIs. Omitting `rua` writes none; an explicit empty list fails. Defaults stay as above.
 
 File with the token goes into the same directory where GCP key resides; `.envrc` assigns its content to an environment
 variable `CLOUDFLARE_API_TOKEN`, from where it gets picked up by the Pulumi CloudFlare provider.
