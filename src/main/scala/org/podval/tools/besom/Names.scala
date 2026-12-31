@@ -10,6 +10,16 @@ private[besom] object Names:
   export TunnelToken.*
   export AccessNames.*
 
+  // DnsZone constructor calls this before Zone(). Tests lock the same sequence without Besom.
+  // Defined here, not only exported from RedirectRules: an unchanged Names.scala can keep a stale export.
+  def requirePathRedirects(
+    domain: String,
+    redirects: Seq[(String, String, Option[Seq[String]])]
+  ): Unit =
+    redirects.foreach { case (path, to, hosts) =>
+      requirePathRedirect(domain, path, to, hosts)
+    }
+
   // inline so Besom sees a string interpolation at the resource `name` argument. A plain call is rejected.
   inline def zonePulumiName(domain: String): String = s"zone:$domain"
 
