@@ -29,6 +29,38 @@ private[besom] object RedirectRules:
       throw IllegalArgumentException(s"path redirect $path in zone $domain has no hosts")
     resolved
 
+  // Absolute http(s) URL. A missing scheme is sent unchanged and browsers treat it as a relative path.
+  def requireAbsoluteUrl(to: String): String =
+    val rest =
+      if to.startsWith("https://") then to.drop("https://".length)
+      else if to.startsWith("http://") then to.drop("http://".length)
+      else ""
+    if rest.isEmpty || rest.startsWith("/") || to.exists(_.isWhitespace) then
+      throw IllegalArgumentException(s"path redirect target is not an absolute URL: $to")
+    to
+
+  // Only resolved path-redirect hosts. A mixed-case zone domain fails only when those hosts include it.
+  def requireLowercasePathRedirectHost(domain: String, host: String): Unit =
+    if host != host.toLowerCase(java.util.Locale.ROOT) then
+      throw IllegalArgumentException(s"path redirect host $host is not lowercase in zone $domain")
+
+  // Constructor and pathRedirectRule share this check so a bad path, target, or host fails
+  // before Zone() and again when the rule is built.
+  def requirePathRedirect(
+    domain: String,
+    path: String,
+    to: String,
+    hosts: Option[Seq[String]]
+  ): Seq[String] =
+    UriPath(path)
+    requireAbsoluteUrl(to)
+    val resolved = pathRedirectHosts(domain, path, hosts)
+    resolved.foreach { host =>
+      Hostname(host)
+      requireLowercasePathRedirectHost(domain, host)
+    }
+    resolved
+
   def hostRuleDescription(hosts: Seq[String], to: String): String =
     s"${hosts.mkString(", ")} -> $to"
 
