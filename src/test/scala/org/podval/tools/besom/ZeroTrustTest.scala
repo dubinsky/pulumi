@@ -6,6 +6,21 @@ final class ZeroTrustTest extends AnyFunSuite:
   private val tunnelUuid = "11111111-2222-4333-8444-555555555555"
   private val accountId = "0123456789abcdef0123456789abcdef"
 
+  test("TunnelService.Http requires an http or https URL with a host"):
+    assert(TunnelService.Http("http://127.0.0.1:5000").value == "http://127.0.0.1:5000")
+    assert(TunnelService.Http("https://127.0.0.1:5000").value == "https://127.0.0.1:5000")
+    assert(TunnelService.Http("HTTP://127.0.0.1:5000").value == "HTTP://127.0.0.1:5000")
+    assert(TunnelService.Http("http://127.0.0.1:5000/app?x=1").value == "http://127.0.0.1:5000/app?x=1")
+    assert(TunnelService.Http("http://user@127.0.0.1:5000").value == "http://user@127.0.0.1:5000")
+    val missingScheme = intercept[IllegalArgumentException] {
+      TunnelService.Http("127.0.0.1:5000")
+    }
+    assert(missingScheme.getMessage == "tunnel HTTP service is not an HTTP URL: 127.0.0.1:5000")
+    val emptyHost = intercept[IllegalArgumentException] {
+      TunnelService.Http("http://")
+    }
+    assert(emptyHost.getMessage == "tunnel HTTP service is not an HTTP URL: http://")
+
   test("tunnel cname uses the uuid, including when the provider id has a prefix"):
     assert(Names.cloudflareUuid(tunnelUuid) == tunnelUuid)
     assert(Names.cloudflareUuid(s"$accountId/$tunnelUuid") == tunnelUuid)

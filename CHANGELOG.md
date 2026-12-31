@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- change: `DnsZone` rejects a path redirect whose resolved host is not proxied by that zone.
+- change: `TunnelService.Http` rejects a value that is not an `http` or `https` URL with a host.
+- docs: `DnsZone.dkim` is the already-quoted Cloudflare TXT value, and the README lists `pathRedirects` and `verifications`.
 - change: `ProjectIam.users` rejects a repeated user before registering bindings.
 - change: `DnsZone.dmarc` `rua` is a list of mailboxes, emitted as comma-separated `mailto:` URIs. Omitting `rua` writes no `rua`. An explicit empty list fails. Duplicate mailboxes fail case-insensitively. A single mailbox stays available as a string overload. Callers of `DmarcPolicy.None(Some("mailbox"))` switch to the string or Seq form.
 - change: allowed emails reject a repeated address, and path redirects reject the same path when the resolved hosts intersect.

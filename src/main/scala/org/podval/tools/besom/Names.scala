@@ -12,12 +12,23 @@ private[besom] object Names:
 
   // DnsZone constructor calls this before Zone(). Tests lock the same sequence without Besom.
   // Defined here, not only exported from RedirectRules: an unchanged Names.scala can keep a stale export.
+  // The proxy check runs only here. requirePathRedirect stays the path, URL, and host syntax check.
   def requirePathRedirects(
     domain: String,
-    redirects: Seq[(String, String, Option[Seq[String]])]
+    redirects: Seq[(String, String, Option[Seq[String]])],
+    web: Web,
+    cnames: Seq[(String, String)]
   ): Unit =
+    val proxied = proxiedPathRedirectHosts(domain, web, cnames)
     val resolved = redirects.map { case (path, to, hosts) =>
-      (path, requirePathRedirect(domain, path, to, hosts))
+      val resolvedHosts = requirePathRedirect(domain, path, to, hosts)
+      resolvedHosts.foreach { host =>
+        if !proxied.contains(host) then
+          throw IllegalArgumentException(
+            s"path redirect $path in zone $domain matches a host that is not proxied: $host"
+          )
+      }
+      (path, resolvedHosts)
     }
     resolved.zipWithIndex.foreach { case ((path, hosts), index) =>
       val earlier = resolved.take(index)

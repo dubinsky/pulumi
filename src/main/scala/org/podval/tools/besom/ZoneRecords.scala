@@ -54,6 +54,25 @@ private[besom] object ZoneRecords:
   def bucketCnameHosts(domain: String, cnames: Seq[(String, String)]): Seq[String] =
     bucketCnameLabels(cnames).map(label => bucketCnameHost(domain, label))
 
+  // Path redirects run only on hosts this zone proxies. Do not use Web.proxied:
+  // that flag is false for GoogleSites and Alias, while those modes still proxy records.
+  // Alias proxies @ and www. GoogleSites proxies @ only. GitHubPages proxies both only
+  // when proxied=true. Extra CNAMEs are proxied only when the target is BUCKET.
+  // A later proxiedCname is not in this set.
+  def proxiedPathRedirectHosts(
+    domain: String,
+    web: Web,
+    cnames: Seq[(String, String)]
+  ): Set[String] =
+    val apex = domain.toLowerCase(java.util.Locale.ROOT)
+    val www = s"www.$domain".toLowerCase(java.util.Locale.ROOT)
+    val apexAndWww = web match
+      case Web.Alias(_) => Seq(apex, www)
+      case Web.GoogleSites => Seq(apex)
+      case Web.GitHubPages(_, proxied, _) =>
+        if proxied then Seq(apex, www) else Seq.empty
+    (apexAndWww ++ bucketCnameHosts(domain, cnames)).toSet
+
   def bucketSslRuleDescription(host: String): String =
     s"$host Flexible SSL"
 

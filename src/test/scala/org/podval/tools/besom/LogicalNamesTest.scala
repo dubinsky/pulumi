@@ -186,9 +186,12 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(badHost.getMessage == "hostname is not valid: books.test\"")
 
   test("requirePathRedirects is the constructor check for each path redirect"):
+    val pages = Web.GitHubPages("example.github.io")
     Names.requirePathRedirects(
       "books.test",
-      Seq(("/book.pdf", "https://www.books.test/book.pdf", None))
+      Seq(("/book.pdf", "https://www.books.test/book.pdf", None)),
+      pages,
+      Seq.empty
     )
     val badPath = intercept[IllegalArgumentException] {
       Names.requirePathRedirects(
@@ -196,21 +199,27 @@ final class LogicalNamesTest extends AnyFunSuite:
         Seq(
           ("/book.pdf", "https://www.books.test/book.pdf", None),
           ("book.pdf", "https://www.books.test/book.pdf", None)
-        )
+        ),
+        pages,
+        Seq.empty
       )
     }
     assert(badPath.getMessage == "URI path is not valid: book.pdf")
     val missingHost = intercept[IllegalArgumentException] {
       Names.requirePathRedirects(
         "books.test",
-        Seq(("/book.pdf", "https://?x", None))
+        Seq(("/book.pdf", "https://?x", None)),
+        pages,
+        Seq.empty
       )
     }
     assert(missingHost.getMessage == "path redirect target is not an absolute URL: https://?x")
     val query = intercept[IllegalArgumentException] {
       Names.requirePathRedirects(
         "books.test",
-        Seq(("/book.pdf", "https://www.books.test/book.pdf?download=1", None))
+        Seq(("/book.pdf", "https://www.books.test/book.pdf?download=1", None)),
+        pages,
+        Seq.empty
       )
     }
     assert(query.getMessage ==
@@ -241,12 +250,15 @@ final class LogicalNamesTest extends AnyFunSuite:
     ) == Seq("books.test"))
 
   test("path redirects reject intersecting hosts for the same path"):
+    val pages = Web.GitHubPages("example.github.io")
     Names.requirePathRedirects(
       "books.test",
       Seq(
         ("/book.pdf", "https://www.books.test/book.pdf", Some(Seq("books.test"))),
         ("/book.pdf", "https://www.books.test/other.pdf", Some(Seq("www.books.test")))
-      )
+      ),
+      pages,
+      Seq.empty
     )
     val duplicate = intercept[IllegalArgumentException] {
       Names.requirePathRedirects(
@@ -254,10 +266,79 @@ final class LogicalNamesTest extends AnyFunSuite:
         Seq(
           ("/book.pdf", "https://www.books.test/book.pdf", None),
           ("/book.pdf", "https://www.books.test/other.pdf", Some(Seq("BOOKS.test")))
-        )
+        ),
+        pages,
+        Seq.empty
       )
     }
     assert(duplicate.getMessage == "duplicate path redirect /book.pdf in zone books.test")
+
+  test("path redirects reject a host this zone does not proxy"):
+    val pages = Web.GitHubPages("example.github.io")
+    Names.requirePathRedirects(
+      "books.test",
+      Seq(("/book.pdf", "https://www.books.test/book.pdf", Some(Seq("WWW.books.test")))),
+      pages,
+      Seq.empty
+    )
+    Names.requirePathRedirects(
+      "alias.test",
+      Seq(("/old", "https://www.example.test/old", None)),
+      Web.Alias("www.example.test"),
+      Seq.empty
+    )
+    Names.requirePathRedirects(
+      "sites.test",
+      Seq(("/page", "https://www.sites.test/page", Some(Seq("sites.test")))),
+      Web.GoogleSites,
+      Seq.empty
+    )
+    Names.requirePathRedirects(
+      "books.test",
+      Seq(("/book.pdf", "https://www.books.test/book.pdf", Some(Seq("Games.books.test")))),
+      pages,
+      Seq("games" -> Names.bucketCname)
+    )
+    val googleDefault = intercept[IllegalArgumentException] {
+      Names.requirePathRedirects(
+        "sites.test",
+        Seq(("/page", "https://www.sites.test/page", None)),
+        Web.GoogleSites,
+        Seq.empty
+      )
+    }
+    assert(googleDefault.getMessage ==
+      "path redirect /page in zone sites.test matches a host that is not proxied: www.sites.test")
+    val dnsOnlyPages = intercept[IllegalArgumentException] {
+      Names.requirePathRedirects(
+        "books.test",
+        Seq(("/book.pdf", "https://www.books.test/book.pdf", None)),
+        Web.GitHubPages("example.github.io", proxied = false),
+        Seq.empty
+      )
+    }
+    assert(dnsOnlyPages.getMessage ==
+      "path redirect /book.pdf in zone books.test matches a host that is not proxied: books.test")
+    val extraCname = intercept[IllegalArgumentException] {
+      Names.requirePathRedirects(
+        "books.test",
+        Seq(("/book.pdf", "https://www.books.test/book.pdf", Some(Seq("HA.books.test")))),
+        pages,
+        Seq("ha" -> "app.books.test")
+      )
+    }
+    assert(extraCname.getMessage ==
+      "path redirect /book.pdf in zone books.test matches a host that is not proxied: ha.books.test")
+    val laterCname = intercept[IllegalArgumentException] {
+      Names.requirePathRedirects(
+        "books.test",
+        Seq(("/book.pdf", "https://www.books.test/book.pdf", Some(Seq("app.books.test")))),
+        pages,
+        Seq.empty
+      )
+    }
+    assert(laterCname.getMessage ==
+      "path redirect /book.pdf in zone books.test matches a host that is not proxied: app.books.test")
 
   test("host redirect hosts and targets are lowercased for the match expression"):
     val alias = Names.hostRedirectFor("Alias.test", "WWW.example.test", ApexMode.Alias)

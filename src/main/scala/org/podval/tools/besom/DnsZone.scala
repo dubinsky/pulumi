@@ -24,6 +24,9 @@ object DnsZone:
     * `IDN.toASCII`; the rest of the URL is unchanged. An underscore host stays rejected.
     * Resolved `hosts` are lowercased for the match expression. Pulumi names keep the zone domain
     * as given. `hosts` defaults to the zone apex and `www`. An empty list fails before the zone is registered.
+    * Hosts must be proxied by this `DnsZone`. A host proxied only by a later `proxiedCname`
+    * (such as a tunnel hostname) is rejected. Google Sites default hosts fail, so pass
+    * `hosts = Some(Seq(domain))`.
     */
   final case class PathRedirect(path: String, to: String, hosts: Option[Seq[String]] = None)
 
@@ -77,6 +80,7 @@ final class DnsZone(
   val domain: String,
   web: Web,
   cnames: Seq[(String, String)] = Seq.empty,
+  /** Already-quoted Cloudflare TXT value, including split chunks. The library writes these bytes unchanged. */
   dkim: Option[String] = None,
   /** Exact-path 301s, same Single Redirect ruleset as a host redirect (one per phase). */
   pathRedirects: Seq[DnsZone.PathRedirect] = Seq.empty,
@@ -91,15 +95,18 @@ final class DnsZone(
 )(using ctx: Context, cloudFlare: CloudFlare) extends WithResources:
 
   // Before Zone(), so a duplicate, reserved, or mixed-case extra CNAME label,
-  // a duplicate verification id, a bad or duplicate path redirect, a bad alias or Google-origin
-  // redirect host, or a mixed-case extra CNAME claim does not register the zone and then fail.
+  // a duplicate verification id, a bad or duplicate path redirect, a path redirect on a
+  // host this zone does not proxy, a bad alias or Google-origin redirect host, or a
+  // mixed-case extra CNAME claim does not register the zone and then fail.
   // Host-redirect, bucket SSL, and path-redirect expression hosts are lowercased later.
   // Pulumi names keep this domain as given.
   Names.rejectDuplicateCnames(domain, cnames, dkim.isDefined)
   Names.rejectDuplicateVerifications(domain, verifications)
   Names.requirePathRedirects(
     domain,
-    pathRedirects.map(redirect => (redirect.path, redirect.to, redirect.hosts))
+    pathRedirects.map(redirect => (redirect.path, redirect.to, redirect.hosts)),
+    web,
+    cnames
   )
   // Alias and Google origin interpolate the redirect target into a quoted Cloudflare expression.
   Names.hostRedirectFor(domain, Web.www(web), Web.apexMode(web)).foreach { spec =>
