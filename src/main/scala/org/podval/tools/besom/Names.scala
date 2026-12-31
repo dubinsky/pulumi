@@ -16,8 +16,16 @@ private[besom] object Names:
     domain: String,
     redirects: Seq[(String, String, Option[Seq[String]])]
   ): Unit =
-    redirects.foreach { case (path, to, hosts) =>
-      requirePathRedirect(domain, path, to, hosts)
+    val resolved = redirects.map { case (path, to, hosts) =>
+      (path, requirePathRedirect(domain, path, to, hosts))
+    }
+    resolved.zipWithIndex.foreach { case ((path, hosts), index) =>
+      val earlier = resolved.take(index)
+      if earlier.exists { case (earlierPath, earlierHosts) =>
+          earlierPath == path && earlierHosts.exists(hosts.contains)
+        }
+      then
+        throw IllegalArgumentException(s"duplicate path redirect $path in zone $domain")
     }
 
   // inline so Besom sees a string interpolation at the resource `name` argument. A plain call is rejected.

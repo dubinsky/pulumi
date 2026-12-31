@@ -19,6 +19,7 @@ object ProjectIam:
     users: Seq[User],
     roles: Seq[String]
   )(using ctx: Context): WithResources =
+    IamBindings.requireDistinctUsers(project.id, users)
     new WithResources:
       override protected def build(): Seq[Output[?]] =
         users.flatMap { user =>

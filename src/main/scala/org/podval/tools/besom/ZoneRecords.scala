@@ -47,8 +47,9 @@ private[besom] object ZoneRecords:
     cnames.collect { case (label, target) if target == bucketCname => label }
 
   // Extra CNAME labels are relative. Configuration-rule http.host is the FQDN.
+  // Lowercase the expression host only. The zone domain stays as given in Pulumi names.
   def bucketCnameHost(domain: String, label: String): String =
-    s"$label.$domain"
+    s"$label.$domain".toLowerCase(java.util.Locale.ROOT)
 
   def bucketCnameHosts(domain: String, cnames: Seq[(String, String)]): Seq[String] =
     bucketCnameLabels(cnames).map(label => bucketCnameHost(domain, label))
@@ -113,14 +114,40 @@ private[besom] object ZoneRecords:
       case DnsZone.DmarcPolicy.None(rua) => "none" -> rua
       case DnsZone.DmarcPolicy.Quarantine(rua) => "quarantine" -> rua
       case DnsZone.DmarcPolicy.Reject(rua) => "reject" -> rua
-    val body = rua match
-      case Some(mailbox) =>
-        if mailbox.isEmpty then
-          throw IllegalArgumentException("DMARC rua mailbox is empty")
-        s"v=DMARC1; p=$disposition; rua=mailto:$mailbox"
-      case None =>
-        s"v=DMARC1; p=$disposition"
+    val body =
+      if rua.isEmpty then s"v=DMARC1; p=$disposition"
+      else
+        val mailboxes = requireDmarcMailboxes(rua)
+        s"v=DMARC1; p=$disposition; rua=${mailboxes.map(mailbox => s"mailto:$mailbox").mkString(",")}"
     quoteTxt(body)
+
+  // One or more mailboxes. The library writes mailto: and joins them with commas.
+  // mailto: is rejected case-insensitively: the caller passes the mailbox, not the URI.
+  def requireDmarcMailboxes(mailboxes: Seq[String]): Seq[String] =
+    if mailboxes.isEmpty then
+      throw IllegalArgumentException("DMARC rua mailbox list is empty")
+    mailboxes.foreach(requireDmarcMailbox)
+    val duplicate = mailboxes.diff(mailboxes.distinct)
+    if duplicate.nonEmpty then
+      throw IllegalArgumentException(s"duplicate DMARC rua mailbox ${duplicate.head}")
+    mailboxes
+
+  def requireDmarcMailbox(mailbox: String): Unit =
+    if mailbox.isEmpty then
+      throw IllegalArgumentException("DMARC rua mailbox is empty")
+    val lower = mailbox.toLowerCase(java.util.Locale.ROOT)
+    val bad =
+      mailbox != mailbox.trim ||
+      mailbox.exists(_.isWhitespace) ||
+      !mailbox.contains('@') ||
+      mailbox.startsWith("@") ||
+      mailbox.endsWith("@") ||
+      lower.startsWith("mailto:") ||
+      mailbox.contains(',') ||
+      mailbox.contains('!') ||
+      mailbox.contains(';')
+    if bad then
+      throw IllegalArgumentException(s"DMARC rua mailbox is not an address: $mailbox")
 
   // No Workspace mail: refuse spoofing on unused names, and publish null MX.
   // Some DKIM: the caller's TXT, quotes included, is not wrapped again.

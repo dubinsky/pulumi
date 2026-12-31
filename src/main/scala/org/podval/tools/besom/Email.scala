@@ -19,4 +19,8 @@ private[besom] object Email:
   def requireAllowed(emails: Seq[String]): Seq[Email] =
     if emails.isEmpty then
       throw IllegalArgumentException("allowed email list is empty")
-    emails.map(Email(_))
+    val parsed = emails.map(Email(_))
+    val duplicate = parsed.map(_.value).diff(parsed.map(_.value).distinct)
+    if duplicate.nonEmpty then
+      throw IllegalArgumentException(s"duplicate allowed email ${duplicate.head}")
+    parsed
