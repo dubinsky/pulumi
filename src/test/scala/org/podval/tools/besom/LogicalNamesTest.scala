@@ -644,6 +644,10 @@ final class LogicalNamesTest extends AnyFunSuite:
       """"v=DMARC1; p=none; rua=mailto:reports@example.test"""")
     assert(Names.dmarcTxt(DnsZone.DmarcPolicy.None(Seq("reports@example.test", "dmarc@alias.test"))) ==
       """"v=DMARC1; p=none; rua=mailto:reports@example.test,mailto:dmarc@alias.test"""")
+    val emptyList = intercept[IllegalArgumentException] {
+      Names.dmarcTxt(DnsZone.DmarcPolicy.None(Seq.empty))
+    }
+    assert(emptyList.getMessage == "DMARC rua mailbox list is empty")
     val workspace = Names.mailRecords("example.test", Some(caller), dmarc = Some(DnsZone.DmarcPolicy.Reject()))
     assert(workspace.last.content == """"v=DMARC1; p=reject"""")
     assert(workspace(2).content == "smtp.google.com")
@@ -672,9 +676,9 @@ final class LogicalNamesTest extends AnyFunSuite:
       assert(failure.getMessage == s"DMARC rua mailbox is not an address: $mailbox")
     }
     val duplicateRua = intercept[IllegalArgumentException] {
-      Names.dmarcTxt(DnsZone.DmarcPolicy.None(Seq("reports@example.test", "reports@example.test")))
+      Names.dmarcTxt(DnsZone.DmarcPolicy.None(Seq("reports@example.test", "Reports@example.test")))
     }
-    assert(duplicateRua.getMessage == "duplicate DMARC rua mailbox reports@example.test")
+    assert(duplicateRua.getMessage == "duplicate DMARC rua mailbox Reports@example.test")
 
   test("every zone: min TLS 1.2, SSL full, DNSSEC active, CAA flags 0 and ttl 1"):
     assert(Names.minTlsSettingId == "min_tls_version")
