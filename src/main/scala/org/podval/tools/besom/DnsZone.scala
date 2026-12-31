@@ -16,7 +16,10 @@ object DnsZone:
 
   /** Exact-path 301. `path` starts with `/` and is `http.request.uri.path`
     * (no query, fragment, backslash, quote, or whitespace). `to` is an absolute
-    * `http://` or `https://` URL. Resolved `hosts` must be lowercase.
+    * URL whose scheme is `http` or `https` in any case, and whose host is non-empty.
+    * `to` must not include a query: the rule sets `preserveQueryString`, and Cloudflare
+    * then replaces any query on the target with the request query, or drops it when the
+    * request has none. A fragment on `to` is kept. Resolved `hosts` must be lowercase.
     * `hosts` defaults to the zone apex and `www`. An empty list fails before the zone is registered.
     */
   final case class PathRedirect(path: String, to: String, hosts: Option[Seq[String]] = None)
@@ -76,9 +79,10 @@ final class DnsZone(
   // Before Zone(), so a bad name does not register the zone and then fail.
   Names.rejectDuplicateCnames(domain, cnames, dkim.isDefined)
   Names.rejectDuplicateVerifications(domain, verifications)
-  pathRedirects.foreach { redirect =>
-    Names.requirePathRedirect(domain, redirect.path, redirect.to, redirect.hosts)
-  }
+  Names.requirePathRedirects(
+    domain,
+    pathRedirects.map(redirect => (redirect.path, redirect.to, redirect.hosts))
+  )
   // Alias and Google origin interpolate the redirect target into a quoted Cloudflare expression.
   Names.hostRedirectFor(domain, Web.www(web), Web.apexMode(web)).foreach { spec =>
     Hostname(spec.to)
