@@ -68,15 +68,6 @@ private[besom] object RedirectRules:
     }
     resolved
 
-  // DnsZone constructor calls this before Zone(). Tests lock the same sequence without Besom.
-  def requirePathRedirects(
-    domain: String,
-    redirects: Seq[(String, String, Option[Seq[String]])]
-  ): Unit =
-    redirects.foreach { case (path, to, hosts) =>
-      requirePathRedirect(domain, path, to, hosts)
-    }
-
   def hostRuleDescription(hosts: Seq[String], to: String): String =
     s"${hosts.mkString(", ")} -> $to"
 
