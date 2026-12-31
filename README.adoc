@@ -521,6 +521,7 @@ The run token is standard base64 of `{"a": account, "s": secret, "t": uuid}`, th
 The program does not call Cloudflare's token endpoint and does not write the token to a file.
 `RemoteTunnel.token` is a secret Output.
 The stack puts it on a `StackExports` returned from `zeroTrust` or `resources`.
+`Main` has no `additionalExports` hook. A repeated or empty export name fails before the stack is returned.
 `pulumi preview` prints `[secret]`.
 The value comes out only with:
 

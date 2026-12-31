@@ -48,6 +48,18 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.hostMatchExpression(Seq("sample.test")) == """(http.host eq "sample.test")""")
     assert(Names.hostRedirectTargetExpression("www.example.test") ==
       """concat("https://www.example.test", http.request.uri.path)""")
+    val quotedTarget = intercept[IllegalArgumentException] {
+      Names.hostRedirectTargetExpression("www.example.test\"")
+    }
+    assert(quotedTarget.getMessage == "hostname is not valid: www.example.test\"")
+    val slashTarget = intercept[IllegalArgumentException] {
+      Names.hostRedirectTargetExpression("www.example.test\\")
+    }
+    assert(slashTarget.getMessage == "hostname is not valid: www.example.test\\")
+    val quotedHost = intercept[IllegalArgumentException] {
+      Names.hostMatchExpression(Seq("alias.test\""))
+    }
+    assert(quotedHost.getMessage == "hostname is not valid: alias.test\"")
     assert(Names.redirectStatusCode == 301)
     assert(Names.redirectPreserveQueryString == true)
 

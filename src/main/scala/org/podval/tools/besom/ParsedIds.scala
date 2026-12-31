@@ -1,6 +1,7 @@
 package org.podval.tools.besom
 
 // GCP project ids and service-account ids: a letter, then 5 to 29 more letters, digits, or hyphens.
+// The id cannot end with a hyphen.
 // Cloudflare account ids: 32 hex characters. Parse once at construction.
 opaque type ProjectId = String
 
@@ -10,7 +11,7 @@ object ProjectId:
   extension (id: ProjectId) def value: String = id
 
   private[besom] def parse(kind: String, value: String): String =
-    if !value.matches("[a-z][a-z0-9-]{5,29}") then
+    if !value.matches("[a-z][a-z0-9-]{5,29}") || value.endsWith("-") then
       throw IllegalArgumentException(s"$kind is not valid: $value")
     value
 
