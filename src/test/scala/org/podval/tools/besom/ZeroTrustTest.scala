@@ -87,6 +87,12 @@ final class ZeroTrustTest extends AnyFunSuite:
     assert(empty.getMessage == "allowed email list is empty")
     val bad = intercept[IllegalArgumentException](Names.requireAllowedEmails(Seq("ada")))
     assert(bad.getMessage == "allowed email is not an address: ada")
+    val repeated = intercept[IllegalArgumentException] {
+      Names.requireAllowedEmails(Seq("ada@example.test", "grace@example.test", "ada@example.test"))
+    }
+    assert(repeated.getMessage == "duplicate allowed email ada@example.test")
+    assert(Names.requireAllowedEmails(Seq("ada@example.test", "Ada@example.test")) ==
+      Seq("ada@example.test", "Ada@example.test"))
 
   test("tunnel token matches cloudflared TunnelToken.Encode"):
     // 32 bytes of 0x01. Go json.Marshal of TunnelSecret []byte, field order a, s, t,

@@ -20,8 +20,10 @@ object DnsZone:
     * Userinfo is rejected because the target is a public `Location`. An IPv6 host is allowed.
     * `to` must not include a query: the rule sets `preserveQueryString`, and Cloudflare
     * then replaces any query on the target with the request query, or drops it when the
-    * request has none. A fragment on `to` is kept. Resolved `hosts` must be lowercase.
-    * `hosts` defaults to the zone apex and `www`. An empty list fails before the zone is registered.
+    * request has none. A fragment on `to` is kept. A Unicode host in `to` is converted with
+    * `IDN.toASCII`; the rest of the URL is unchanged. An underscore host stays rejected.
+    * Resolved `hosts` are lowercased for the match expression. Pulumi names keep the zone domain
+    * as given. `hosts` defaults to the zone apex and `www`. An empty list fails before the zone is registered.
     */
   final case class PathRedirect(path: String, to: String, hosts: Option[Seq[String]] = None)
 
@@ -40,14 +42,21 @@ object DnsZone:
   )(using Context, CloudFlare): Seq[DnsZone] =
     domains.map(alias(_, canonical))
 
-  /** DMARC `p=` value. `rua` is a mailbox; the library writes `rua=mailto:` plus that address.
-    * Default empty. Workspace zones default to `None` with no `rua`. Names with no mail default
-    * to `Reject` with no `rua`.
+  /** DMARC `p=` value. `rua` is a list of mailboxes; the library writes comma-separated
+    * `mailto:` URIs. A single mailbox is `Seq("reports@example.test")`, or the string overload
+    * `None("reports@example.test")`. Default empty, which writes no `rua`. An empty list passed
+    * explicitly is the same default. Duplicate mailboxes fail. `mailto:`, `,`, `!`, and `;` fail.
+    * Workspace zones default to `None` with no `rua`. Names with no mail default to `Reject` with no `rua`.
     */
   enum DmarcPolicy derives CanEqual:
-    case None(rua: Option[String] = Option.empty)
-    case Quarantine(rua: Option[String] = Option.empty)
-    case Reject(rua: Option[String] = Option.empty)
+    case None(rua: Seq[String] = Seq.empty)
+    case Quarantine(rua: Seq[String] = Seq.empty)
+    case Reject(rua: Seq[String] = Seq.empty)
+
+  object DmarcPolicy:
+    def None(rua: String): DmarcPolicy.None = DmarcPolicy.None(Seq(rua))
+    def Quarantine(rua: String): DmarcPolicy.Quarantine = DmarcPolicy.Quarantine(Seq(rua))
+    def Reject(rua: String): DmarcPolicy.Reject = DmarcPolicy.Reject(Seq(rua))
 
 /** `web` selects the apex records, the host redirect, and Always Use HTTPS.
   * Extra CNAMEs stay DNS-only, except a `DnsZone.BUCKET` target, which is orange-cloud.
@@ -78,8 +87,10 @@ final class DnsZone(
 )(using ctx: Context, cloudFlare: CloudFlare) extends WithResources:
 
   // Before Zone(), so a duplicate, reserved, or mixed-case extra CNAME label,
-  // a duplicate verification id, a bad path redirect, a bad alias or Google-origin
+  // a duplicate verification id, a bad or duplicate path redirect, a bad alias or Google-origin
   // redirect host, or a mixed-case extra CNAME claim does not register the zone and then fail.
+  // Host-redirect, bucket SSL, and path-redirect expression hosts are lowercased later.
+  // Pulumi names keep this domain as given.
   Names.rejectDuplicateCnames(domain, cnames, dkim.isDefined)
   Names.rejectDuplicateVerifications(domain, verifications)
   Names.requirePathRedirects(
@@ -252,10 +263,11 @@ final class DnsZone(
 
   private def pathRedirectRule(redirect: DnsZone.PathRedirect): RulesetRuleArgs =
     val hosts = Names.requirePathRedirect(domain, redirect.path, redirect.to, redirect.hosts)
+    val to = Names.requireAbsoluteUrl(redirect.to)
     redirectRule(
-      Names.pathRuleDescription(redirect.path, redirect.to),
+      Names.pathRuleDescription(redirect.path, to),
       Names.pathMatchExpression(hosts, redirect.path),
-      RulesetRuleActionParametersFromValueTargetUrlArgs(value = redirect.to)
+      RulesetRuleActionParametersFromValueTargetUrlArgs(value = to)
     )
 
   private def redirectRule(hosts: Seq[String], to: String): RulesetRuleArgs =

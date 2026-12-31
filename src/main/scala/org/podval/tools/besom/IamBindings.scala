@@ -11,6 +11,14 @@ private[besom] object IamBindings:
     if duplicate.nonEmpty then
       throw IllegalArgumentException(s"duplicate IAM role ${duplicate.head} for $principalResourceName")
 
+  // First repeated user, in list order. The Pulumi name includes the user email, so a repeat is the same URN.
+  def requireDistinctUsers(projectId: String, users: Seq[User]): Unit =
+    val duplicate = users.diff(users.distinct)
+    if duplicate.nonEmpty then
+      throw IllegalArgumentException(
+        s"duplicate project IAM user ${duplicate.head.email} in project $projectId"
+      )
+
   def eachStaticRole[R](
     principalResourceName: String,
     roles: Seq[String]

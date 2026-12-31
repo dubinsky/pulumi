@@ -118,6 +118,17 @@ final class LogicalNamesTest extends AnyFunSuite:
       "https://www.chumashquestions.org:443/book/book.pdf")
     assert(Names.requireAbsoluteUrl("https://[2001:db8::1]/book/book.pdf") ==
       "https://[2001:db8::1]/book/book.pdf")
+    assert(Names.requireAbsoluteUrl("https://[2001:db8::1]:65535/book/book.pdf") ==
+      "https://[2001:db8::1]:65535/book/book.pdf")
+    assert(Names.requireAbsoluteUrl("https://xn--bcher-kva.example/book.pdf") ==
+      "https://xn--bcher-kva.example/book.pdf")
+    assert(Names.requireAbsoluteUrl("https://bücher.example/book.pdf") ==
+      "https://xn--bcher-kva.example/book.pdf")
+    val underscore = intercept[IllegalArgumentException] {
+      Names.requireAbsoluteUrl("https://foo_bar.example/book.pdf")
+    }
+    assert(underscore.getMessage ==
+      "path redirect target is not an absolute URL: https://foo_bar.example/book.pdf")
     Seq(
       "www.chumashquestions.org/book/book.pdf",
       "/book/book.pdf",
@@ -143,6 +154,21 @@ final class LogicalNamesTest extends AnyFunSuite:
     val queryFailure = intercept[IllegalArgumentException](Names.requireAbsoluteUrl(query))
     assert(queryFailure.getMessage ==
       s"path redirect target must not include a query; preserveQueryString drops it: $query")
+    Seq(
+      "https://example.com:",
+      "https://example.com:/x",
+      "https://[2001:db8::1]:/x"
+    ).foreach { to =>
+      val failure = intercept[IllegalArgumentException](Names.requireAbsoluteUrl(to))
+      assert(failure.getMessage == s"path redirect target has an empty port: $to")
+    }
+    Seq(
+      "https://example.com:0/x",
+      "https://example.com:65536/x"
+    ).foreach { to =>
+      val failure = intercept[IllegalArgumentException](Names.requireAbsoluteUrl(to))
+      assert(failure.getMessage == s"path redirect target port is out of range: $to")
+    }
 
   test("requirePathRedirect rejects a bad path and a bad custom host"):
     val badPath = intercept[IllegalArgumentException] {
@@ -190,20 +216,17 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(query.getMessage ==
       "path redirect target must not include a query; preserveQueryString drops it: https://www.books.test/book.pdf?download=1")
 
-  test("path redirect hosts must be lowercase; mixed-case domain fails only via default hosts"):
-    val mixedCustom = intercept[IllegalArgumentException] {
-      Names.requirePathRedirect(
-        "books.test",
-        "/book.pdf",
-        "https://www.books.test/book.pdf",
-        Some(Seq("WWW.books.test"))
-      )
-    }
-    assert(mixedCustom.getMessage == "path redirect host WWW.books.test is not lowercase in zone books.test")
-    val mixedDefault = intercept[IllegalArgumentException] {
-      Names.requirePathRedirect("Books.test", "/book.pdf", "https://www.books.test/book.pdf", None)
-    }
-    assert(mixedDefault.getMessage == "path redirect host Books.test is not lowercase in zone Books.test")
+  test("path redirect hosts are lowercased for the match expression"):
+    assert(Names.requirePathRedirect(
+      "books.test",
+      "/book.pdf",
+      "https://www.books.test/book.pdf",
+      Some(Seq("WWW.books.test"))
+    ) == Seq("www.books.test"))
+    assert(Names.requirePathRedirect("Books.test", "/book.pdf", "https://www.books.test/book.pdf", None) ==
+      Seq("books.test", "www.books.test"))
+    assert(Names.pathMatchExpression(Seq("WWW.books.test"), "/book.pdf") ==
+      """((http.host eq "www.books.test")) and (http.request.uri.path eq "/book.pdf")""")
     assert(Names.requirePathRedirect(
       "books.test",
       "/book.pdf",
@@ -216,6 +239,41 @@ final class LogicalNamesTest extends AnyFunSuite:
       "https://www.books.test/book.pdf",
       Some(Seq("books.test"))
     ) == Seq("books.test"))
+
+  test("path redirects reject intersecting hosts for the same path"):
+    Names.requirePathRedirects(
+      "books.test",
+      Seq(
+        ("/book.pdf", "https://www.books.test/book.pdf", Some(Seq("books.test"))),
+        ("/book.pdf", "https://www.books.test/other.pdf", Some(Seq("www.books.test")))
+      )
+    )
+    val duplicate = intercept[IllegalArgumentException] {
+      Names.requirePathRedirects(
+        "books.test",
+        Seq(
+          ("/book.pdf", "https://www.books.test/book.pdf", None),
+          ("/book.pdf", "https://www.books.test/other.pdf", Some(Seq("BOOKS.test")))
+        )
+      )
+    }
+    assert(duplicate.getMessage == "duplicate path redirect /book.pdf in zone books.test")
+
+  test("host redirect hosts and targets are lowercased for the match expression"):
+    val alias = Names.hostRedirectFor("Alias.test", "WWW.example.test", ApexMode.Alias)
+    assert(alias == Some(Names.HostRedirect(Seq("alias.test", "www.alias.test"), "www.example.test")))
+    assert(Names.hostMatchExpression(alias.get.hosts) ==
+      """(http.host eq "alias.test") or (http.host eq "www.alias.test")""")
+    assert(Names.hostRedirectTargetExpression("WWW.example.test") ==
+      """concat("https://www.example.test", http.request.uri.path)""")
+    val google = Names.hostRedirectFor("Sample.test", "ghs.googlehosted.com", ApexMode.GoogleOrigin)
+    assert(google == Some(Names.HostRedirect(Seq("sample.test"), "www.sample.test")))
+
+  test("bucket SSL hosts are lowercased from a mixed-case domain"):
+    assert(Names.bucketCnameHost("Books.test", "facsimiles") == "facsimiles.books.test")
+    assert(Names.hostMatchExpression(Seq(Names.bucketCnameHost("Books.test", "facsimiles"))) ==
+      """(http.host eq "facsimiles.books.test")""")
+    assert(Names.zonePulumiName("Books.test") == "zone:Books.test")
 
   test("alias alias.test rule description and ruleset description"):
     val domain = "alias.test"
@@ -251,6 +309,15 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.serviceAccountResourceName("terraform", "example-infra") ==
       "projects/example-infra/serviceAccounts/terraform@example-infra.iam.gserviceaccount.com")
     assert(Names.iamRole("billing.admin") == "roles/billing.admin")
+
+  test("ProjectIam.users rejects the first repeated user"):
+    val ada = User("ada", "example.test")
+    val grace = User("grace", "example.test")
+    IamBindings.requireDistinctUsers("sample-firebase", Seq(ada, grace))
+    val duplicate = intercept[IllegalArgumentException] {
+      IamBindings.requireDistinctUsers("sample-firebase", Seq(ada, grace, ada))
+    }
+    assert(duplicate.getMessage == "duplicate project IAM user ada@example.test in project sample-firebase")
 
   test("ProjectIam ada.lovelace keeps the dot"):
     assert(Names.mailbox("ada.lovelace", "sample.test") == "ada.lovelace@sample.test")
@@ -573,22 +640,41 @@ final class LogicalNamesTest extends AnyFunSuite:
     assert(Names.dmarcTxt(DnsZone.DmarcPolicy.None()) == """"v=DMARC1; p=none"""")
     assert(Names.dmarcTxt(DnsZone.DmarcPolicy.Reject()) == """"v=DMARC1; p=reject"""")
     assert(Names.dmarcTxt(DnsZone.DmarcPolicy.Quarantine()) == """"v=DMARC1; p=quarantine"""")
-    assert(Names.dmarcTxt(DnsZone.DmarcPolicy.None(Some("reports@example.test"))) ==
+    assert(Names.dmarcTxt(DnsZone.DmarcPolicy.None("reports@example.test")) ==
       """"v=DMARC1; p=none; rua=mailto:reports@example.test"""")
+    assert(Names.dmarcTxt(DnsZone.DmarcPolicy.None(Seq("reports@example.test", "dmarc@alias.test"))) ==
+      """"v=DMARC1; p=none; rua=mailto:reports@example.test,mailto:dmarc@alias.test"""")
     val workspace = Names.mailRecords("example.test", Some(caller), dmarc = Some(DnsZone.DmarcPolicy.Reject()))
     assert(workspace.last.content == """"v=DMARC1; p=reject"""")
     assert(workspace(2).content == "smtp.google.com")
     val refused = Names.mailRecords(
       "alias.test",
       None,
-      dmarc = Some(DnsZone.DmarcPolicy.Quarantine(Some("dmarc@alias.test")))
+      dmarc = Some(DnsZone.DmarcPolicy.Quarantine("dmarc@alias.test"))
     )
     assert(refused.last.content == """"v=DMARC1; p=quarantine; rua=mailto:dmarc@alias.test"""")
     assert(refused(1) == Record.Mx("@", ".", 0))
     val emptyRua = intercept[IllegalArgumentException] {
-      Names.dmarcTxt(DnsZone.DmarcPolicy.None(Some("")))
+      Names.dmarcTxt(DnsZone.DmarcPolicy.None(Seq("")))
     }
     assert(emptyRua.getMessage == "DMARC rua mailbox is empty")
+    Seq(
+      "mailto:reports@example.test",
+      "MAILTO:reports@example.test",
+      "reports@example.test,dmarc@alias.test",
+      "reports@example.test!10m",
+      "reports@example.test; p=none",
+      " reports@example.test"
+    ).foreach { mailbox =>
+      val failure = intercept[IllegalArgumentException] {
+        Names.dmarcTxt(DnsZone.DmarcPolicy.None(Seq(mailbox)))
+      }
+      assert(failure.getMessage == s"DMARC rua mailbox is not an address: $mailbox")
+    }
+    val duplicateRua = intercept[IllegalArgumentException] {
+      Names.dmarcTxt(DnsZone.DmarcPolicy.None(Seq("reports@example.test", "reports@example.test")))
+    }
+    assert(duplicateRua.getMessage == "duplicate DMARC rua mailbox reports@example.test")
 
   test("every zone: min TLS 1.2, SSL full, DNSSEC active, CAA flags 0 and ttl 1"):
     assert(Names.minTlsSettingId == "min_tls_version")

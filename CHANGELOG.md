@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- change: `ProjectIam.users` rejects a repeated user before registering bindings.
+- change: `DnsZone.dmarc` `rua` is a list of mailboxes, emitted as comma-separated `mailto:` URIs. A single mailbox stays available as a string overload.
+- change: allowed emails reject a repeated address, and path redirects reject the same path when the resolved hosts intersect.
+- change: host-redirect hosts and targets, bucket Flexible-SSL hosts, and path-redirect hosts are lowercased in Cloudflare expressions. Pulumi names keep the zone domain as given.
+- fix: a path-redirect target converts a Unicode host with `IDN.toASCII`, and rejects an empty port, port 0, and a port above 65535. An underscore host stays rejected.
 - fix: `UriPath` rejects a backslash, `?`, and `#`, and `PathRedirect.to` must be an absolute `http` or `https` URL with a host and no userinfo. The scheme is accepted in any case. A query on `to` is rejected because `preserveQueryString` drops it.
 - change: `DnsZone` validates each path redirect before registering the zone, and resolved path-redirect hosts must be lowercase.
 - docs: README states the CAA records `DnsZone` writes and that Cloudflare also publishes additional CAA records that are not library-managed.
