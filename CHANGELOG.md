@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- docs: README states the CAA records `DnsZone` writes and that Cloudflare also publishes additional CAA records that are not library-managed.
+- test: lock `DnsZone.record` to `Names.dnsRecordChoice`, including each name arm and the options mapping.
 - fix: `ProjectId` and `ServiceAccountId` reject a trailing hyphen.
 - fix: host-redirect targets go through `Hostname`, and `Hostname` rejects a backslash as well as a quote.
 - change: IAM role lists reject a repeated role before a binding URN is registered.

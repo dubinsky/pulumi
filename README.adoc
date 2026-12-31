@@ -493,7 +493,7 @@ My Profile), with `Edit` on all zones in the account:
 - Google Sites (`ghs.googlehosted.com`): orange-cloud dummy A on `@`, Single Redirect to `www`, `www` DNS-only
 - Auxiliary (`DnsZone.alias`): dummy A on `@`/`www`, Single Redirect to the canonical host
 - Website buckets (`DnsZone.BUCKET`, `c.storage.googleapis.com`): orange-cloud extra CNAME, plus a Configuration Rule that sets Flexible SSL on that host. Other extra CNAMEs stay DNS-only.
-- CAA `issue` / `issuewild` for `pki.goog` and `letsencrypt.org` (Universal SSL, Google, GitHub Pages)
+- CAA `issue` / `issuewild` for `pki.goog` and `letsencrypt.org`. Cloudflare, as DNS provider, also publishes additional CAA records on the live zones. Those records are not library-managed `DnsRecord`s.
 - DNSSEC on (Cloudflare is the registrar, so DS at the registry is automatic)
 - SSL/TLS encryption mode Full on every zone. Bucket website hosts still override that to Flexible.
 - Workspace mail: `smtp.google.com`, SPF, DKIM, DMARC `p=none`

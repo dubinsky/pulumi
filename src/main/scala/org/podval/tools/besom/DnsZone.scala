@@ -339,30 +339,35 @@ final class DnsZone(
     )
     // replaceCname carries deleteBeforeReplace: a CNAME becomes an A. Google-origin www
     // is replaceCname = false. An apex TXT alias adopts the old logical name and does not
-    // delete before replace. Each branch calls its own inline name. Besom rejects a shared
-    // call as a resource name. Tests call replaceCnamePulumiName, dnsRecordPulumiName, and
-    // legacyApexTxtPulumiName and do not copy this match.
+    // delete before replace. dnsRecordChoice returns the name arm and the options kind.
+    // The hoisted match maps that kind to ResourceOptions. Each name arm calls its own
+    // inline name and passes opts. Besom rejects a shared call as a resource name.
     // pulumiSuffix is the extra apex TXT. It is not replaceCname. The unsuffixed name would
-    // collide with SPF, so that branch stays on the 3-arg dnsRecordPulumiName.
-    val adopted = pulumiAlias match
-      case Some(alias) => ResourceOptions.cloudflareAlias(alias)
-      case None => ResourceOptions.cloudflare()
-    if replaceCname then
-      DnsRecord(
-        name = Names.replaceCnamePulumiName(domain, name),
-        args = args,
-        opts = ResourceOptions.cloudflareReplaceCname(Names.replaceCnameAlias(domain, name))
-      )
-    else pulumiSuffix match
-      case Some(suffix) =>
+    // collide with SPF, so the Plain arm stays on the 3-arg dnsRecordPulumiName.
+    val choice = Names.dnsRecordChoice(domain, name, replaceCname, pulumiSuffix, pulumiAlias)
+    val opts = choice.options match
+      case DnsRecordOptionsKind.ReplaceCnameOptions(aliasName) =>
+        ResourceOptions.cloudflareReplaceCname(aliasName)
+      case DnsRecordOptionsKind.AliasOptions(aliasName) =>
+        ResourceOptions.cloudflareAlias(aliasName)
+      case DnsRecordOptionsKind.PlainOptions =>
+        ResourceOptions.cloudflare()
+    choice.arm match
+      case DnsRecordNameArm.ReplaceCname =>
+        DnsRecord(
+          name = Names.replaceCnamePulumiName(domain, name),
+          args = args,
+          opts = opts
+        )
+      case DnsRecordNameArm.Suffixed(suffix) =>
         DnsRecord(
           name = Names.dnsRecordPulumiName(domain, typ, name, suffix),
           args = args,
-          opts = adopted
+          opts = opts
         )
-      case None =>
+      case DnsRecordNameArm.Plain =>
         DnsRecord(
           name = Names.dnsRecordPulumiName(domain, typ, name),
           args = args,
-          opts = adopted
+          opts = opts
         )
