@@ -633,3 +633,59 @@ final class LogicalNamesTest extends AnyFunSuite:
     val spec = Names.extraCname(name, target)
     assert(spec == Record.Cname(name, target, orangeCloud = target == Names.bucketCname))
     assert(Names.dnsRecordPulumiName(domain, spec.typ, spec.name) == pulumiName)
+
+  test("dnsRecordChoice locks the name arm and the options kind"):
+    val domain = "example.test"
+    val name = "@"
+    val replaceAlias = Names.replaceCnameAlias(domain, name)
+    val apex = Names.dnsRecordChoice(domain, name, replaceCname = true, pulumiSuffix = None, pulumiAlias = None)
+    assert(apex.arm == DnsRecordNameArm.ReplaceCname)
+    assert(apex.options == DnsRecordOptionsKind.ReplaceCnameOptions(replaceAlias))
+    val apexAlias = Names.dnsRecordChoice(
+      domain,
+      name,
+      replaceCname = true,
+      pulumiSuffix = None,
+      pulumiAlias = Some("dnsRecord:example.test-CNAME-@")
+    )
+    assert(apexAlias.arm == DnsRecordNameArm.ReplaceCname)
+    assert(apexAlias.options == DnsRecordOptionsKind.ReplaceCnameOptions(replaceAlias))
+    val apexSuffix = Names.dnsRecordChoice(
+      domain,
+      name,
+      replaceCname = true,
+      pulumiSuffix = Some("abcd1234"),
+      pulumiAlias = None
+    )
+    assert(apexSuffix.arm == DnsRecordNameArm.ReplaceCname)
+    assert(apexSuffix.options == DnsRecordOptionsKind.ReplaceCnameOptions(replaceAlias))
+    val suffixedAlias = Names.dnsRecordChoice(
+      domain,
+      name,
+      replaceCname = false,
+      pulumiSuffix = Some("abcd1234"),
+      pulumiAlias = Some("dnsRecord:example.test-TXT-example.test-abcd1234")
+    )
+    assert(suffixedAlias.arm == DnsRecordNameArm.Suffixed("abcd1234"))
+    assert(suffixedAlias.options == DnsRecordOptionsKind.AliasOptions("dnsRecord:example.test-TXT-example.test-abcd1234"))
+    val suffixed = Names.dnsRecordChoice(
+      domain,
+      name,
+      replaceCname = false,
+      pulumiSuffix = Some("abcd1234"),
+      pulumiAlias = None
+    )
+    assert(suffixed.arm == DnsRecordNameArm.Suffixed("abcd1234"))
+    assert(suffixed.options == DnsRecordOptionsKind.PlainOptions)
+    val plainAlias = Names.dnsRecordChoice(
+      domain,
+      name,
+      replaceCname = false,
+      pulumiSuffix = None,
+      pulumiAlias = Some("dnsRecord:example.test-TXT-example.test")
+    )
+    assert(plainAlias.arm == DnsRecordNameArm.Plain)
+    assert(plainAlias.options == DnsRecordOptionsKind.AliasOptions("dnsRecord:example.test-TXT-example.test"))
+    val plain = Names.dnsRecordChoice(domain, name, replaceCname = false, pulumiSuffix = None, pulumiAlias = None)
+    assert(plain.arm == DnsRecordNameArm.Plain)
+    assert(plain.options == DnsRecordOptionsKind.PlainOptions)

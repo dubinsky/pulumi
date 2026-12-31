@@ -35,6 +35,29 @@ private[besom] object Names:
   inline def replaceCnameAlias(domain: String, name: String): String =
     s"dnsRecord:$domain-CNAME-$name"
 
+  // One choice for DnsZone.record. The arm selects the inline name. The options kind
+  // selects ResourceOptions. replaceCname wins over pulumiSuffix and ignores pulumiAlias.
+  def dnsRecordChoice(
+    domain: String,
+    name: String,
+    replaceCname: Boolean,
+    pulumiSuffix: Option[String],
+    pulumiAlias: Option[String]
+  ): DnsRecordChoice =
+    val arm =
+      if replaceCname then DnsRecordNameArm.ReplaceCname
+      else pulumiSuffix match
+        case Some(suffix) => DnsRecordNameArm.Suffixed(suffix)
+        case None => DnsRecordNameArm.Plain
+    val options = arm match
+      case DnsRecordNameArm.ReplaceCname =>
+        DnsRecordOptionsKind.ReplaceCnameOptions(replaceCnameAlias(domain, name))
+      case DnsRecordNameArm.Suffixed(_) | DnsRecordNameArm.Plain =>
+        pulumiAlias match
+          case Some(aliasName) => DnsRecordOptionsKind.AliasOptions(aliasName)
+          case None => DnsRecordOptionsKind.PlainOptions
+    DnsRecordChoice(arm, options)
+
   inline def rulesetPulumiName(domain: String): String = s"ruleset:$domain"
   inline def configRulesetPulumiName(domain: String): String = s"configRuleset:$domain"
 
