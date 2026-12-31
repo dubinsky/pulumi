@@ -29,14 +29,21 @@ private[besom] object RedirectRules:
       throw IllegalArgumentException(s"path redirect $path in zone $domain has no hosts")
     resolved
 
-  // Absolute http(s) URL. A missing scheme is sent unchanged and browsers treat it as a relative path.
+  // Absolute http(s) URL with a host. Scheme match is case-insensitive; the value is sent unchanged.
+  // A missing scheme is sent unchanged and browsers treat it as a relative path.
+  // preserveQueryString is true, so Cloudflare drops a query on this target.
   def requireAbsoluteUrl(to: String): String =
     val rest =
-      if to.startsWith("https://") then to.drop("https://".length)
-      else if to.startsWith("http://") then to.drop("http://".length)
+      if to.regionMatches(true, 0, "https://", 0, "https://".length) then to.drop("https://".length)
+      else if to.regionMatches(true, 0, "http://", 0, "http://".length) then to.drop("http://".length)
       else ""
-    if rest.isEmpty || rest.startsWith("/") || to.exists(_.isWhitespace) then
+    val host = rest.takeWhile(ch => ch != '/' && ch != '?' && ch != '#')
+    if host.isEmpty || to.exists(_.isWhitespace) then
       throw IllegalArgumentException(s"path redirect target is not an absolute URL: $to")
+    if rest.takeWhile(_ != '#').contains('?') then
+      throw IllegalArgumentException(
+        s"path redirect target must not include a query; preserveQueryString drops it: $to"
+      )
     to
 
   // Only resolved path-redirect hosts. A mixed-case zone domain fails only when those hosts include it.
@@ -60,6 +67,15 @@ private[besom] object RedirectRules:
       requireLowercasePathRedirectHost(domain, host)
     }
     resolved
+
+  // DnsZone constructor calls this before Zone(). Tests lock the same sequence without Besom.
+  def requirePathRedirects(
+    domain: String,
+    redirects: Seq[(String, String, Option[Seq[String]])]
+  ): Unit =
+    redirects.foreach { case (path, to, hosts) =>
+      requirePathRedirect(domain, path, to, hosts)
+    }
 
   def hostRuleDescription(hosts: Seq[String], to: String): String =
     s"${hosts.mkString(", ")} -> $to"

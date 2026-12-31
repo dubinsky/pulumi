@@ -5,7 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
-- fix: `UriPath` rejects a backslash, `?`, and `#`, and `PathRedirect.to` must be an absolute `http://` or `https://` URL.
+- fix: `UriPath` rejects a backslash, `?`, and `#`, and `PathRedirect.to` must be an absolute `http` or `https` URL with a host. The scheme is accepted in any case. A query on `to` is rejected because `preserveQueryString` drops it.
 - change: `DnsZone` validates each path redirect before registering the zone, and resolved path-redirect hosts must be lowercase.
 - docs: README states the CAA records `DnsZone` writes and that Cloudflare also publishes additional CAA records that are not library-managed.
 - test: lock `DnsZone.record` to `Names.dnsRecordChoice`, including each name arm and the options mapping.

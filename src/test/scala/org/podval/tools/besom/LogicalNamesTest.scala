@@ -103,20 +103,25 @@ final class LogicalNamesTest extends AnyFunSuite:
     }
     assert(fragment.getMessage == "URI path is not valid: /book.pdf#x")
 
-  test("path redirect target must be an absolute http or https URL"):
+  test("path redirect target must be an absolute http or https URL with a host"):
     val openTorah = "https://www.chumashquestions.org/book/book.pdf"
     assert(Names.requireAbsoluteUrl(openTorah) == openTorah)
     assert(Names.requireAbsoluteUrl("http://www.chumashquestions.org/book/book.pdf") ==
       "http://www.chumashquestions.org/book/book.pdf")
-    assert(Names.requireAbsoluteUrl("https://www.chumashquestions.org/book/book.pdf?download=1") ==
-      "https://www.chumashquestions.org/book/book.pdf?download=1")
+    assert(Names.requireAbsoluteUrl("HTTPS://www.chumashquestions.org/book/book.pdf") ==
+      "HTTPS://www.chumashquestions.org/book/book.pdf")
+    assert(Names.requireAbsoluteUrl("HTTP://www.chumashquestions.org/book/book.pdf") ==
+      "HTTP://www.chumashquestions.org/book/book.pdf")
     assert(Names.requireAbsoluteUrl("https://www.chumashquestions.org/book/book.pdf#page=1") ==
       "https://www.chumashquestions.org/book/book.pdf#page=1")
     Seq(
       "www.chumashquestions.org/book/book.pdf",
       "/book/book.pdf",
       "https://",
-      "https:///book"
+      "https:///book",
+      "https://?x",
+      "https://#x",
+      "HTTPS://?x"
     ).foreach { to =>
       val failure = intercept[IllegalArgumentException](Names.requireAbsoluteUrl(to))
       assert(failure.getMessage == s"path redirect target is not an absolute URL: $to")
@@ -126,6 +131,10 @@ final class LogicalNamesTest extends AnyFunSuite:
     }
     assert(spaced.getMessage ==
       "path redirect target is not an absolute URL: https://www.chumashquestions.org/book pdf")
+    val query = "https://www.chumashquestions.org/book/book.pdf?download=1"
+    val queryFailure = intercept[IllegalArgumentException](Names.requireAbsoluteUrl(query))
+    assert(queryFailure.getMessage ==
+      s"path redirect target must not include a query; preserveQueryString drops it: $query")
 
   test("requirePathRedirect rejects a bad path and a bad custom host"):
     val badPath = intercept[IllegalArgumentException] {
@@ -141,6 +150,37 @@ final class LogicalNamesTest extends AnyFunSuite:
       )
     }
     assert(badHost.getMessage == "hostname is not valid: books.test\"")
+
+  test("requirePathRedirects is the constructor check for each path redirect"):
+    Names.requirePathRedirects(
+      "books.test",
+      Seq(("/book.pdf", "https://www.books.test/book.pdf", None))
+    )
+    val badPath = intercept[IllegalArgumentException] {
+      Names.requirePathRedirects(
+        "books.test",
+        Seq(
+          ("/book.pdf", "https://www.books.test/book.pdf", None),
+          ("book.pdf", "https://www.books.test/book.pdf", None)
+        )
+      )
+    }
+    assert(badPath.getMessage == "URI path is not valid: book.pdf")
+    val missingHost = intercept[IllegalArgumentException] {
+      Names.requirePathRedirects(
+        "books.test",
+        Seq(("/book.pdf", "https://?x", None))
+      )
+    }
+    assert(missingHost.getMessage == "path redirect target is not an absolute URL: https://?x")
+    val query = intercept[IllegalArgumentException] {
+      Names.requirePathRedirects(
+        "books.test",
+        Seq(("/book.pdf", "https://www.books.test/book.pdf?download=1", None))
+      )
+    }
+    assert(query.getMessage ==
+      "path redirect target must not include a query; preserveQueryString drops it: https://www.books.test/book.pdf?download=1")
 
   test("path redirect hosts must be lowercase; mixed-case domain fails only via default hosts"):
     val mixedCustom = intercept[IllegalArgumentException] {
