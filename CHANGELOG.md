@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- fix: `ProjectId` and `ServiceAccountId` reject a trailing hyphen.
+- fix: host-redirect targets go through `Hostname`, and `Hostname` rejects a backslash as well as a quote.
+- change: IAM role lists reject a repeated role before a binding URN is registered.
+- change: remove `Main.additionalExports`. Stack outputs belong on `StackExports`. `StackExports.register` rejects an empty or duplicate export name instead of keeping the last value.
 
 ## [0.9.0] - 2026-12-28
 - feat: support multi-hostname `RemoteTunnel` via `RemoteTunnel.Route`, bind `SelfHostedAccess` to `RemoteTunnel.Route`, validate tunnel route labels before registering tunnel resources, and add `TunnelledApp` combining a single-route `RemoteTunnel` and `SelfHostedAccess`.

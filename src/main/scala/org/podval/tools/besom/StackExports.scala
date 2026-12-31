@@ -22,6 +22,7 @@ object StackExports:
     stack: besom.Stack,
     carriers: Seq[StackExports]
   )(using Context): besom.Stack =
+    Main.requireExportPairNames(carriers.flatMap(_.exportNames))
     besom.RuntimeExports.add(stack, carriers.flatMap(_.encoded))
 
   private final class Entry(

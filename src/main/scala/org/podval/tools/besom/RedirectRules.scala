@@ -16,7 +16,7 @@ private[besom] object RedirectRules:
     hosts.map(host => s"""(http.host eq "${Hostname(host).value}")""").mkString(" or ")
 
   def hostRedirectTargetExpression(to: String): String =
-    s"""concat("https://$to", http.request.uri.path)"""
+    s"""concat("https://${Hostname(to).value}", http.request.uri.path)"""
 
   // Host disjunction is parenthesized. In the rules language `and` binds tighter than `or`.
   def pathMatchExpression(hosts: Seq[String], path: String): String =

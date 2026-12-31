@@ -87,3 +87,23 @@ final class StackExportsTest extends AnyFunSuite:
       Main.requireExportNames(Main.exportNames, Seq(Seq("grokBotKey")))
     }
     assert(reserved.getMessage == "duplicate stack export: grokBotKey")
+
+  test("IAM role lists reject the first repeated role"):
+    IamBindings.requireDistinctRoles("serviceAccount:terraform@example-infra", Seq("billing.admin", "storage.admin"))
+    val duplicate = intercept[IllegalArgumentException] {
+      IamBindings.requireDistinctRoles(
+        "serviceAccount:terraform@example-infra",
+        Seq("billing.admin", "storage.admin", "billing.admin")
+      )
+    }
+    assert(duplicate.getMessage ==
+      "duplicate IAM role billing.admin for serviceAccount:terraform@example-infra")
+
+  test("export pair names reject empty and duplicates before a merge"):
+    Main.requireExportPairNames(Seq("cloudflaredGrampsToken", "grampsGoogleClientId"))
+    val empty = intercept[IllegalArgumentException](Main.requireExportPairNames(Seq("")))
+    assert(empty.getMessage == "stack export name is empty")
+    val duplicate = intercept[IllegalArgumentException] {
+      Main.requireExportPairNames(Seq("token", "token"))
+    }
+    assert(duplicate.getMessage == "duplicate stack export: token")

@@ -77,6 +77,10 @@ final class DnsZone(
   pathRedirects.foreach { redirect =>
     Names.pathRedirectHosts(domain, redirect.path, redirect.hosts)
   }
+  // Alias and Google origin interpolate the redirect target into a quoted Cloudflare expression.
+  Names.hostRedirectFor(domain, Web.www(web), Web.apexMode(web)).foreach { spec =>
+    Hostname(spec.to)
+  }
   private val cnameClaims = Names.CnameClaims(domain, cnames.map(_._1), dkim.isDefined)
 
   // pulumi import cloudflare:index/zone:Zone zone:<zone name> <zone id>

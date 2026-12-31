@@ -117,7 +117,7 @@ abstract class Main(
       trust
     )
 
-    additionalExports(StackExports.register(Stack(resources *)
+    StackExports.register(Stack(resources *)
       .exports(
         domain = gcp.domain,
         project = gcp.project,
@@ -127,7 +127,7 @@ abstract class Main(
         cloudFlareAccount = cloudFlare.accountId,
         // Forces credentials, the privateKey map that decodes the JSON. Secret output.
         grokBotKey = grokBotKey.credentials
-      ), exportCarriers))
+      ), exportCarriers)
 
   def administrators(using gcp: Gcp): Seq[User]
 
@@ -161,13 +161,6 @@ abstract class Main(
     ctx: Context,
     cloudFlare: CloudFlare
   ): Seq[WithResources] = Seq.empty
-
-  // Named stack outputs after the ones Main already exports and after StackExports
-  // collected from resources and zeroTrust. Default leaves the stack unchanged.
-  // An app's export names belong on a StackExports in that stack (cloudflaredGrampsToken),
-  // not on a library resource. The values are secret Outputs, so Pulumi prints [secret]
-  // unless `pulumi stack output --show-secrets` is asked for that name.
-  def additionalExports(stack: Stack)(using ctx: Context): Stack = stack
 
   def groups(using
     ctx: Context,
@@ -237,6 +230,16 @@ object Main:
       acc + name
     }
     groups.flatten.foldLeft(seen) { (acc, name) =>
+      if name.isEmpty then throw IllegalArgumentException("stack export name is empty")
+      if acc.contains(name) then throw IllegalArgumentException(s"duplicate stack export: $name")
+      acc + name
+    }
+    ()
+
+  // StackExports.register calls this on the names it is about to merge. A repeated key would
+  // otherwise keep the last value, the same last-wins rule as Besom Exports.merge.
+  private[besom] def requireExportPairNames(names: Seq[String]): Unit =
+    names.foldLeft(Set.empty[String]) { (acc, name) =>
       if name.isEmpty then throw IllegalArgumentException("stack export name is empty")
       if acc.contains(name) then throw IllegalArgumentException(s"duplicate stack export: $name")
       acc + name

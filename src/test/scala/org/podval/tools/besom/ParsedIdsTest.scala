@@ -33,6 +33,10 @@ final class ParsedIdsTest extends AnyFunSuite:
       CloudflareAccountId("0123456789ABCDEF0123456789ABCDEF")
     }
     assert(upper.getMessage == "Cloudflare account id is not valid: 0123456789ABCDEF0123456789ABCDEF")
+    val projectHyphen = intercept[IllegalArgumentException](ProjectId("example-"))
+    assert(projectHyphen.getMessage == "GCP project id is not valid: example-")
+    val accountHyphen = intercept[IllegalArgumentException](ServiceAccountId("grok-bot-"))
+    assert(accountHyphen.getMessage == "GCP service account id is not valid: grok-bot-")
 
   test("Bucket.Access models private, public, and website buckets with at least one page"):
     assert(!Bucket.Access.Private.isPublic)
