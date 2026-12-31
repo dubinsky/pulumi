@@ -114,22 +114,26 @@ private[besom] object ZoneRecords:
       case DnsZone.DmarcPolicy.None(rua) => "none" -> rua
       case DnsZone.DmarcPolicy.Quarantine(rua) => "quarantine" -> rua
       case DnsZone.DmarcPolicy.Reject(rua) => "reject" -> rua
-    val body =
-      if rua.isEmpty then s"v=DMARC1; p=$disposition"
-      else
-        val mailboxes = requireDmarcMailboxes(rua)
+    val body = rua match
+      case None => s"v=DMARC1; p=$disposition"
+      case Some(values) =>
+        val mailboxes = requireDmarcMailboxes(values)
         s"v=DMARC1; p=$disposition; rua=${mailboxes.map(mailbox => s"mailto:$mailbox").mkString(",")}"
     quoteTxt(body)
 
   // One or more mailboxes. The library writes mailto: and joins them with commas.
   // mailto: is rejected case-insensitively: the caller passes the mailbox, not the URI.
+  // Duplicate mailboxes are compared case-insensitively.
   def requireDmarcMailboxes(mailboxes: Seq[String]): Seq[String] =
     if mailboxes.isEmpty then
       throw IllegalArgumentException("DMARC rua mailbox list is empty")
     mailboxes.foreach(requireDmarcMailbox)
-    val duplicate = mailboxes.diff(mailboxes.distinct)
-    if duplicate.nonEmpty then
-      throw IllegalArgumentException(s"duplicate DMARC rua mailbox ${duplicate.head}")
+    mailboxes.foldLeft(Set.empty[String]) { (seen, mailbox) =>
+      val key = mailbox.toLowerCase(java.util.Locale.ROOT)
+      if seen.contains(key) then
+        throw IllegalArgumentException(s"duplicate DMARC rua mailbox $mailbox")
+      seen + key
+    }
     mailboxes
 
   def requireDmarcMailbox(mailbox: String): Unit =

@@ -42,21 +42,25 @@ object DnsZone:
   )(using Context, CloudFlare): Seq[DnsZone] =
     domains.map(alias(_, canonical))
 
-  /** DMARC `p=` value. `rua` is a list of mailboxes; the library writes comma-separated
-    * `mailto:` URIs. A single mailbox is `Seq("reports@example.test")`, or the string overload
-    * `None("reports@example.test")`. Default empty, which writes no `rua`. An empty list passed
-    * explicitly is the same default. Duplicate mailboxes fail. `mailto:`, `,`, `!`, and `;` fail.
+  /** DMARC `p=` value. `rua` is an optional list of mailboxes; the library writes comma-separated
+    * `mailto:` URIs. Omitting `rua` writes no `rua`. An explicit empty list fails.
+    * A list is `None(Seq("reports@example.test"))`. A single mailbox is the string overload
+    * `None("reports@example.test")`. Duplicate mailboxes fail case-insensitively.
+    * `mailto:`, `,`, `!`, and `;` fail.
     * Workspace zones default to `None` with no `rua`. Names with no mail default to `Reject` with no `rua`.
     */
   enum DmarcPolicy derives CanEqual:
-    case None(rua: Seq[String] = Seq.empty)
-    case Quarantine(rua: Seq[String] = Seq.empty)
-    case Reject(rua: Seq[String] = Seq.empty)
+    case None(rua: Option[Seq[String]] = Option.empty)
+    case Quarantine(rua: Option[Seq[String]] = Option.empty)
+    case Reject(rua: Option[Seq[String]] = Option.empty)
 
   object DmarcPolicy:
-    def None(rua: String): DmarcPolicy.None = DmarcPolicy.None(Seq(rua))
-    def Quarantine(rua: String): DmarcPolicy.Quarantine = DmarcPolicy.Quarantine(Seq(rua))
-    def Reject(rua: String): DmarcPolicy.Reject = DmarcPolicy.Reject(Seq(rua))
+    def None(rua: String): DmarcPolicy.None = DmarcPolicy.None(Some(Seq(rua)))
+    def None(rua: Seq[String]): DmarcPolicy.None = DmarcPolicy.None(Some(rua))
+    def Quarantine(rua: String): DmarcPolicy.Quarantine = DmarcPolicy.Quarantine(Some(Seq(rua)))
+    def Quarantine(rua: Seq[String]): DmarcPolicy.Quarantine = DmarcPolicy.Quarantine(Some(rua))
+    def Reject(rua: String): DmarcPolicy.Reject = DmarcPolicy.Reject(Some(Seq(rua)))
+    def Reject(rua: Seq[String]): DmarcPolicy.Reject = DmarcPolicy.Reject(Some(rua))
 
 /** `web` selects the apex records, the host redirect, and Always Use HTTPS.
   * Extra CNAMEs stay DNS-only, except a `DnsZone.BUCKET` target, which is orange-cloud.
