@@ -5,7 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
-- change: `DnsZone` rejects a path redirect whose resolved host is not proxied by that zone.
+- change: `DnsZone` rejects a path redirect whose resolved host is not proxied by that zone. Google Sites default hosts fail; pass `hosts = Some(Seq(domain))`. A host proxied only by a later `proxiedCname` is rejected.
 - change: `TunnelService.Http` rejects a value that is not an `http` or `https` URL with a host.
 - docs: `DnsZone.dkim` is the already-quoted Cloudflare TXT value, and the README lists `pathRedirects` and `verifications`.
 - change: `ProjectIam.users` rejects a repeated user before registering bindings.
